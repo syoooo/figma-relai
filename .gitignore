@@ -22,3 +22,7 @@ packages/mcp-server/LICENSE
 /*.tsv
 /*.html
 /undefined/
+
+# smoke run results (test/smoke/run.mjs)
+/test/smoke/out/
+/test/smoke/real/work/

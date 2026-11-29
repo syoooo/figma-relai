@@ -26,3 +26,39 @@ jobs:
 
       - name: Test
         run: bun test
+
+  # The smoke checklist's automated part: the real server and relay, the built plugin in a
+  # fake Figma host, its panel in headless Chrome. Items that wait two minutes or more
+  # (meta.slow) are left to `bun test/smoke/run.mjs --tier full`.
+  smoke-fast:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build all packages
+        run: bun run build
+
+      - name: Smoke checks without a plugin
+        run: node test/smoke/offline.mjs
+
+      - name: Smoke items against the fake Figma host
+        run: bun test/smoke/run.mjs
+
+      - name: Keep the smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-results
+          path: test/smoke/out
