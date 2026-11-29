@@ -174,6 +174,7 @@ async function runTokenDebt(sendCommand: SendCommandFn, pageIds?: string[]): Pro
   let nodesScanned = 0;
   let head: TokenDebtScan = {};
   let instancesScanned = 0;
+  let instancesSkipped = 0;
   for (const chunk of chunks) {
     const part = (await sendCommand("audit_token_debt", { pageIds: chunk }, 300000)) as TokenDebtScan;
     head = part;
@@ -188,8 +189,11 @@ async function runTokenDebt(sendCommand: SendCommandFn, pageIds?: string[]): Pro
         "audit_property_bindings",
         { pageIds: chunk, offset, limit: 1000 },
         300000
-      )) as { ids?: string[]; next?: number; done?: boolean };
+      )) as { ids?: string[]; next?: number; done?: boolean; skipped?: number };
       for (const id of slice.ids ?? []) used.add(id);
+      // An instance whose component set has errors cannot be read; it is
+      // skipped, not fatal, and the count says the scan is short by that much
+      instancesSkipped += slice.skipped ?? 0;
       instancesScanned += slice.next != null ? slice.next - offset : 0;
       if (slice.done !== false) break;
       offset = slice.next ?? offset + 1000;
@@ -205,7 +209,10 @@ async function runTokenDebt(sendCommand: SendCommandFn, pageIds?: string[]): Pro
     `${borrowCount} borrowed token${borrowCount === 1 ? "" : "s"}` +
     (borrowsTruncated ? ` (showing ${borrows.length})` : "") +
     ", " +
-    `${unused.length} unused across ${pagesScanned.length} page${pagesScanned.length === 1 ? "" : "s"}`;
+    `${unused.length} unused across ${pagesScanned.length} page${pagesScanned.length === 1 ? "" : "s"}` +
+    (instancesSkipped > 0
+      ? ` (${instancesSkipped} instance${instancesSkipped === 1 ? "" : "s"} skipped: their component set has errors, so their property bindings were not read)`
+      : "");
 
   return standardResult({
     summary:
@@ -220,6 +227,7 @@ async function runTokenDebt(sendCommand: SendCommandFn, pageIds?: string[]): Pro
       pagesScanned,
       nodesScanned,
       instancesScanned,
+      instancesSkipped,
       foundationGroups: head.foundationGroups,
       borrowedTokens: borrows,
       borrowCount,

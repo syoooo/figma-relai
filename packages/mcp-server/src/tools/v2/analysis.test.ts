@@ -12,6 +12,7 @@ type Handler = (args: Record<string, unknown>) => Promise<{ content: Array<{ tex
 let diffNodes: Handler;
 let analyzeDesign: Handler;
 let tokenDebtScan: Record<string, unknown>;
+let propertySlice: Record<string, unknown>;
 let calls: Array<{ command: string; params: any }>;
 let nodes: Map<string, any>;
 
@@ -38,13 +39,14 @@ beforeEach(() => {
     calls.push({ command, params });
     if (command === "get_node_info") return nodes.get((params as { nodeId: string }).nodeId) ?? null;
     if (command === "audit_token_debt") return tokenDebtScan;
-    if (command === "audit_property_bindings") return { ids: [], done: true };
+    if (command === "audit_property_bindings") return propertySlice;
     return null;
   };
   register(server, sendCommand);
   diffNodes = handlers.get("diff_nodes")!;
   analyzeDesign = handlers.get("analyze_design")!;
   tokenDebtScan = {};
+  propertySlice = { ids: [], done: true };
 });
 
 describe("diff_nodes checkpoints", () => {
@@ -129,6 +131,14 @@ describe("token_debt borrow count", () => {
     expect(res.summary).toStartWith("3 borrowed tokens, ");
     expect(res.data.borrowCount).toBe(3);
     expect(res.data.borrowsTruncated).toBe(false);
+  });
+
+  test("instances the property scan had to skip are counted and said", async () => {
+    tokenDebtScan = scan(0, 0);
+    propertySlice = { ids: [], scanned: 12, skipped: 2, next: 12, done: true };
+    const res = parse(await analyzeDesign({ aspect: "token_debt" }));
+    expect(res.data.instancesSkipped).toBe(2);
+    expect(res.summary).toContain("2 instances skipped");
   });
 
   test("the layer aliases the plugin set aside reach the result", async () => {
