@@ -15,6 +15,7 @@ import {
   type LintTarget,
 } from "../utils/sandbox-helpers.js";
 import { ancestorComponentSet, collectComponentSet } from "../utils/component-set-scan.js";
+import { scriptMayWrite } from "../utils/script-writes.js";
 import { isScopeLocked, isInLockedScope, scopeLockState, nodeIdsInText } from "../write-guard.js";
 import { guardedNodesAmong } from "./guards.js";
 import { lawRestoredWarning, type VoiceSnap, type Walls } from "../wall-core.js";
@@ -23,12 +24,6 @@ import { lawRestoredWarning, type VoiceSnap, type Walls } from "../wall-core.js"
 // Plugin API. Gated by the designer's "Allow code execution" toggle, read from
 // the plugin's own copy of the walls. After each script the walls are checked
 // against storage, and nodes it reached across a wall come back in the result.
-
-// Calls that change the document. Used only to decide whether silence in the
-// return value is worth a nudge, so over-matching costs a sentence and
-// under-matching costs a missed check.
-const MUTATING_CALL =
-  /\.(?:clone|remove|appendChild|insertChild|createInstance|swapComponent|setProperties|resetOverrides|setBoundVariable|setExplicitVariableModeForCollection|editComponentProperty|addComponentProperty|deleteComponentProperty|resize)\s*\(|figma\.(?:create|combineAsVariants|group|union|flatten)/;
 
 // Most node ids one violation lists
 const MAX_VIOLATION_IDS = 20;
@@ -209,12 +204,20 @@ registerHandler("execute_code", async (params) => {
     // Known Plugin API pitfalls get their remedy appended so the AI can
     // self-correct in one round-trip (registry: shared/src/pitfalls.ts).
     // Scripts are not atomic: whatever ran before the throw stays, so the
-    // outcome is unknown and the message says so.
+    // outcome is unknown and the message says so — unless nothing in the
+    // script could have written and the run left no trace (no node made
+    // through relai, no wall put back), and then the file is as it was.
     const message = failure.error instanceof Error ? failure.error.message : String(failure.error);
     const hint = pitfallHint(message);
+    const wroteNothing = relaiCreated.length === 0 && law.length === 0 && !scriptMayWrite(code);
     throw new RelaiError(
       "script_error",
-      `${hint ? `${message} — Hint: ${hint}` : message} (Scripts are not atomic: changes made before the error stay in the file.)${restored ? ` ${restored}` : ""}${breach.warnings.map((w) => ` ${w}`).join("")}`
+      `${hint ? `${message} — Hint: ${hint}` : message} ${
+        wroteNothing
+          ? "(The file did not change: nothing in this script could change the file. Fix the script and send it again.)"
+          : "(Scripts are not atomic: changes made before the error stay in the file.)"
+      }${restored ? ` ${restored}` : ""}${breach.warnings.map((w) => ` ${w}`).join("")}`,
+      wroteNothing ? { outcome: "not_applied", retry: "fix_input" } : {}
     );
   }
 
@@ -269,9 +272,9 @@ registerHandler("execute_code", async (params) => {
   // The lint above only sees nodes relai made or the script returned. A script
   // that edits the file and reports prose gets checked by nothing at all —
   // which is exactly how a lost slot ships.
-  if (lintTargets.size === 0 && MUTATING_CALL.test(code)) {
+  if (lintTargets.size === 0 && scriptMayWrite(code)) {
     warnings.push(
-      "This script changed the file but returned no node ids, so the silent-mistake lint had nothing to check. Return the ids of everything you created or mutated."
+      "This script writes to the file but returned no node ids, so the silent-mistake lint had nothing to check. Return the ids of everything you created or mutated."
     );
   }
 

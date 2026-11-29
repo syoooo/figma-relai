@@ -69,7 +69,7 @@ relai.placeholder(section);               // construction veil so the designer s
 relai.placeholder(section, false);        // ALWAYS remove when the section is done
 ```
 
-Two important facts: **scripts are NOT atomic** — on error, changes made before the throw persist, so keep scripts small and clean up after failures; and results may carry a `warnings` array for silent mistakes the lint catches on relai-created nodes and any node ids you return (e.g. spread shadows on a non-clipping frame). Convention: **return every created/mutated node id** (`return { createdNodeIds: [...] }`) — it powers both follow-up calls and the lint.
+Two important facts: **scripts are NOT atomic** — on error, changes made before the throw persist, so keep scripts small and clean up after failures (an error from a script with nothing in it that could write comes back `not_applied`: the file did not change, fix the script and send it again); and results may carry a `warnings` array for silent mistakes the lint catches on relai-created nodes and any node ids you return (e.g. spread shadows on a non-clipping frame). Convention: **return every created/mutated node id** (`return { createdNodeIds: [...] }`) — it powers both follow-up calls and the lint.
 
 ## Pitfalls that throw (or silently do the wrong thing)
 

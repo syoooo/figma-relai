@@ -60,7 +60,7 @@ export const ERROR_CODES = [
   "invalid_params", // the arguments are malformed (from the plugin or the server's own checks)
   "script_compile_error", // the script did not compile, so none of it ran
   // Plugin: failed while running
-  "script_error", // the script threw while running; scripts are not atomic, earlier changes stay
+  "script_error", // the script threw while running; scripts are not atomic, earlier changes stay (not_applied when nothing in it could write)
   "handler_error", // any other error thrown by a command handler
   "figma_internal", // Figma itself reported an internal error (it reads like a connection error but is not one)
   // Server: lost track of a request in flight

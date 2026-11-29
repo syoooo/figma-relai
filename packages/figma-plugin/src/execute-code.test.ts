@@ -93,6 +93,23 @@ describe("execute_code", () => {
     expect(error.message).toContain("Scripts are not atomic");
   });
 
+  test("a script with nothing in it that could write is script_error, not_applied: fix it and send it again", async () => {
+    const error = await failure({
+      code: "const n = await figma.getNodeByIdAsync('1:2'); const out = {}; out.main = n.mainComponent.name; return out;",
+    });
+    expect(error.code).toBe("script_error");
+    expect(error.outcome).toBe("not_applied");
+    expect(error.retry).toBe("fix_input");
+    expect(error.message).not.toContain("Scripts are not atomic");
+    expect(error.message).toContain("nothing in this script could change the file");
+  });
+
+  test("a read-only script whose run made the walls put something back is still unknown", async () => {
+    afterCode = [restoredGuards];
+    const error = await failure({ code: "throw new Error('late');" });
+    expect(error.outcome).toBe("unknown");
+  });
+
   test("a script that does not compile is script_compile_error and changed nothing", async () => {
     const error = await failure({ code: "return (;" });
     expect(error.code).toBe("script_compile_error");
