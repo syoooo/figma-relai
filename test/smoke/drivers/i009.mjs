@@ -1,6 +1,7 @@
 // 9. FILL on a child whose parent has no auto-layout: the error names the parent and its layoutMode.
 // A child that is itself an auto-layout frame gets that message; a plain shape child is
-// refused earlier, by the "needs auto-layout on the node or its parent" check.
+// refused earlier, by the "needs auto-layout on the node or its parent" check, which
+// names the parent and its layoutMode too.
 export const meta = { title: '9 FILL without an auto-layout parent' };
 
 export default async function (ctx) {
@@ -13,7 +14,7 @@ export default async function (ctx) {
   ctx.check('FILL on the child frame is refused', r.isError, { outcome: r.outcome, code: r.code });
   ctx.check('the error names the parent and its layoutMode', r.text.includes('Parent "relai-smoke-9-parent"') && /layoutMode NONE/.test(r.text), r.text.slice(0, 400));
   const s = await ctx.call('set_properties', { nodeIds: [rect.json?.id], properties: { layoutSizingHorizontal: 'FILL' } }, { note: 'FILL on the child rectangle' });
-  ctx.check('FILL on the child rectangle is refused, saying it needs auto-layout', s.isError && /requires auto-layout/.test(s.text), s.text.slice(0, 400));
+  ctx.check('FILL on the child rectangle is refused, saying it needs auto-layout and naming the parent and its layoutMode', s.isError && /requires auto-layout/.test(s.text) && s.text.includes('Parent "relai-smoke-9-parent"') && /layoutMode NONE/.test(s.text), s.text.slice(0, 400));
   ctx.note('rectangleChildWording', s.text.slice(0, 300));
   const sizing = await ctx.script(`return await Promise.all(${JSON.stringify([kid.json?.id, rect.json?.id])}.map(async (id) => (await figma.getNodeByIdAsync(id)).layoutSizingHorizontal));`, { note: 'sizing after' });
   ctx.check('neither child was set to FILL', JSON.stringify(sizing.json?.result) === JSON.stringify(['FIXED', 'FIXED']), sizing.json?.result);

@@ -48,10 +48,14 @@ export function checkAutoLayoutChild(node: NodeLike, prop: string): string | nul
   if (parent && (parent.layoutMode === "HORIZONTAL" || parent.layoutMode === "VERTICAL")) {
     return null;
   }
-  const parentDesc = parent
+  return `"${node.name}" (${node.id}): ${prop} requires the parent to be an auto-layout frame. ${parentOf(node)}.`;
+}
+
+function parentOf(node: NodeLike): string {
+  const parent = node.parent;
+  return parent
     ? `Parent "${parent.name}" has layoutMode ${parent.layoutMode ?? "none (not a frame)"}`
     : "The node has no parent";
-  return `"${node.name}" (${node.id}): ${prop} requires the parent to be an auto-layout frame. ${parentDesc}.`;
 }
 
 // The node must be an auto-layout frame OR a child of one (layoutSizing in general)
@@ -60,7 +64,7 @@ export function checkInAutoLayout(node: NodeLike, prop: string): string | null {
   if (checkAutoLayoutChild(node, prop) === null) return null;
   return (
     `"${node.name}" (${node.id}): ${prop} requires auto-layout — either on the node itself ` +
-    `or on its parent. Call set_layout_mode first.`
+    `or on its parent. ${parentOf(node)}. Call set_layout_mode first.`
   );
 }
 

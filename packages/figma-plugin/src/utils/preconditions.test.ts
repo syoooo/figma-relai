@@ -95,9 +95,10 @@ describe("checkInAutoLayout", () => {
     expect(checkInAutoLayout(child, "layoutSizing")).toBeNull();
   });
 
-  test("fails when neither the node nor its parent has auto-layout", () => {
-    const child = rect({ parent: frame() });
-    expect(checkInAutoLayout(child, "layoutSizing")).not.toBeNull();
+  test("fails when neither the node nor its parent has auto-layout, naming the parent and its layoutMode", () => {
+    const child = rect({ parent: frame({ name: "Card", layoutMode: "NONE" }) });
+    const msg = checkInAutoLayout(child, "layoutSizing");
+    expect(msg).toContain('Parent "Card" has layoutMode NONE');
   });
 });
 
