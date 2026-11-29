@@ -47,25 +47,28 @@ export default async function (ctx) {
 
   await ctx.pause('Set 確認レベル back to RISK. Then go.', (host) => setDial(host, 'risk'));
 
-  // Pre-dial settings: requireApproval "bulk" meant "ask for bulk"; nothing else saved
-  await ctx.pause('Close the plugin. (The fake host now writes settings in the format plugins wrote before the dial existed.) Open the plugin again, then go.', async (host) => {
-    await host.closePlugin();
-    host.machine.storage.set('relai.settings', { requireApproval: 'bulk', allowCodeExec: true });
-    await host.openPlugin();
-  });
-  await ctx.look('After the update the dial shows BULK (migrated from the old "ask for bulk" setting).', async (host) => {
-    const s = await panelSettings(host);
-    return { ok: s.level === 'bulk', detail: s };
-  });
-  await ctx.pause('Close the plugin (old settings: high-risk confirmation off) and open it again, then go.', async (host) => {
-    await host.closePlugin();
-    host.machine.storage.set('relai.settings', { requireApproval: 'off', confirmHighRisk: false, allowCodeExec: true });
-    await host.openPlugin();
-  });
-  await ctx.look('The dial shows OPEN (migrated from "never ask").', async (host) => {
-    const s = await panelSettings(host);
-    return { ok: s.level === 'open', detail: s };
-  });
-  await ctx.pause('Set 確認レベル back to RISK. Then go.', (host) => setDial(host, 'risk'));
+  // Pre-dial settings: requireApproval "bulk" meant "ask for bulk"; nothing else saved.
+  // Only the fake host can write the old format into plugin storage.
+  if (ctx.mode === 'fake') {
+    await ctx.pause('Close the plugin. Open the plugin again, then go.', async (host) => {
+      await host.closePlugin();
+      host.machine.storage.set('relai.settings', { requireApproval: 'bulk', allowCodeExec: true });
+      await host.openPlugin();
+    });
+    await ctx.look('After the update the dial shows BULK (migrated from the old "ask for bulk" setting).', async (host) => {
+      const s = await panelSettings(host);
+      return { ok: s.level === 'bulk', detail: s };
+    });
+    await ctx.pause('Close the plugin (old settings: high-risk confirmation off) and open it again, then go.', async (host) => {
+      await host.closePlugin();
+      host.machine.storage.set('relai.settings', { requireApproval: 'off', confirmHighRisk: false, allowCodeExec: true });
+      await host.openPlugin();
+    });
+    await ctx.look('The dial shows OPEN (migrated from "never ask").', async (host) => {
+      const s = await panelSettings(host);
+      return { ok: s.level === 'open', detail: s };
+    });
+    await ctx.pause('Set 確認レベル back to RISK. Then go.', (host) => setDial(host, 'risk'));
+  }
   await ctx.script(`(await figma.getNodeByIdAsync(${JSON.stringify(rect ?? '')}))?.remove(); for (const id of ${JSON.stringify([v1, v2])}) { const v = await figma.variables.getVariableByIdAsync(id); if (v && (await figma.variables.getLocalVariablesAsync()).some((x) => x.id === id)) v.remove(); } return true;`, { note: 'cleanup' });
 }
