@@ -216,7 +216,7 @@ describe("protocol 2 wiring", () => {
       querySelector: () => ({ textContent: footer }),
     });
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
-    expect(script).toContain("meta: { fileName: fileName, protocol: 2, version: relaiVersion() }");
+    expect(script).toContain("meta: { fileName: fileName, protocol: 2, version: relaiVersion(), openedAt: chosenAt }");
   });
 
   test("the command's call info reaches the plugin and the result metadata reaches the server", () => {

@@ -941,7 +941,7 @@
         <input type="text" id="room" readonly>
         <button class="refresh-btn" onclick="refreshRoom()" data-i18n-title="regenerate" title="Regenerate"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2v6h-6"/><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M3 22v-6h6"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/></svg></button>
       </div>
-      <button class="btn" id="connectBtn" onclick="connect()" data-i18n="connect">Connect</button>
+      <button class="btn" id="connectBtn" onclick="connectByHand()" data-i18n="connect">Connect</button>
     </div>
 
     <!-- Shown when the relay can't be reached: the MCP server isn't running -->
@@ -2054,6 +2054,10 @@
     var failedOnce = false;
     var everConnected = false;
     var supersededNow = false;
+    // When the designer chose this panel: opened it, or pressed Connect since.
+    // The relay keeps a file's room with the panel chosen last, whatever order
+    // the open panels redial in after a restart.
+    var chosenAt = Date.now();
     var settingsReady = false;
     var agentPresent = false;
     var relayUp = false;
@@ -3561,6 +3565,11 @@
     document.addEventListener('visibilitychange', function () { if (!document.hidden) kickReconnect(); });
     window.addEventListener('focus', kickReconnect);
 
+    function connectByHand() {
+      chosenAt = Date.now();
+      connect();
+    }
+
     function connect() {
       if (!roomName) refreshRoom();
       wantConnection = true;
@@ -3591,7 +3600,7 @@
           id: 'join-' + Date.now(),
           role: 'plugin',
           // protocol 2: this panel forwards per-call info and result metadata
-          meta: { fileName: fileName, protocol: 2, version: relaiVersion() },
+          meta: { fileName: fileName, protocol: 2, version: relaiVersion(), openedAt: chosenAt },
           message: {
             id: 'join-' + Date.now(),
             command: 'join',

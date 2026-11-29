@@ -8,6 +8,7 @@ import { join } from "node:path";
 const html = readFileSync(join(import.meta.dir, "..", "ui.html"), "utf8");
 const script = html.match(/<script>([\s\S]*)<\/script>/)![1];
 const connectSource = script.match(/function connect\(\) \{[\s\S]*?\n {4}\}/)![0];
+const byHandSource = script.match(/function connectByHand\(\) \{[\s\S]*?\n {4}\}/)![0];
 
 class FakeSocket {
   static last: FakeSocket;
@@ -38,15 +39,17 @@ function panel() {
     "stubs",
     `var ws = null, roomName = 'room-1', fileName = 'File', portIndex = 0, reconnectTimer = null;
      var wantConnection = false, failedOnce = false, everConnected = false, supersededNow = false;
-     var relayUp = false, agentPresent = false, tokenPresent = null;
+     var relayUp = false, agentPresent = false, tokenPresent = null, chosenAt = 1000;
      var refreshRoom = stubs.noop, showConnected = stubs.noop, showSetup = stubs.noop;
      var postRelayState = stubs.noop, renderToken = stubs.noop, renderRelay = stubs.noop;
      var renderAgent = stubs.noop, feedAdd = stubs.noop, parent = { postMessage: stubs.noop };
      function currentPort() { return 9055; }
      function relaiVersion() { return '0.0.0'; }
      ${connectSource}
+     ${byHandSource}
      return {
        connect: connect,
+       connectByHand: connectByHand,
        wants: function () { return wantConnection; },
      };`
   );
@@ -58,7 +61,7 @@ function panel() {
       return timers.length;
     },
     { noop }
-  ) as { connect: () => void; wants: () => boolean };
+  ) as { connect: () => void; connectByHand: () => void; wants: () => boolean };
   return { ...api, statuses, timers };
 }
 
@@ -73,6 +76,23 @@ describe("panel taken over by a newer panel on the same file", () => {
     expect(p.statuses.at(-1)).toBe("superseded");
     expect(p.wants()).toBe(false);
     expect(p.timers).toEqual([]);
+  });
+
+  // The relay keeps the room with the panel chosen last: opened last, or
+  // connected by hand since. A redial after a restart keeps the old time.
+  test("the join says when the designer chose this panel; a redial keeps it, Connect renews it", () => {
+    const p = panel();
+    const joinedAt = () => (FakeSocket.last.sent.find((m) => (m as { type: string }).type === "join") as { meta: { openedAt: number } }).meta.openedAt;
+    p.connect();
+    FakeSocket.last.onopen!();
+    expect(joinedAt()).toBe(1000);
+    FakeSocket.last.close();
+    p.connect();
+    FakeSocket.last.onopen!();
+    expect(joinedAt()).toBe(1000);
+    p.connectByHand();
+    FakeSocket.last.onopen!();
+    expect(joinedAt()).toBeGreaterThan(1000);
   });
 
   test("a dropped link still redials", () => {

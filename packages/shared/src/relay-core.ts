@@ -128,7 +128,25 @@ export class RelayCore<S extends RelaySocket = RelaySocket> {
         // opened, so it takes over; the older one leaves the room and is told
         // why. Its socket is left open: a panel too old to know this message
         // would otherwise redial and take the room back.
+        // Newest means opened last, not connected last: after the relay
+        // restarts, every open panel dials back in whatever order its timer
+        // fires, so a panel that says when it was opened and is older than the
+        // one in the room is the one turned away.
         if (role === "plugin") {
+          const openedAt = (meta: unknown) => {
+            const at = (meta as { openedAt?: unknown } | undefined)?.openedAt;
+            return typeof at === "number" ? at : undefined;
+          };
+          const mine = openedAt(data.meta);
+          for (const [other, info] of peers) {
+            if (other === ws || info.role !== "plugin") continue;
+            const theirs = openedAt(info.meta);
+            if (mine !== undefined && theirs !== undefined && theirs > mine) {
+              this.send(ws, { type: "superseded", room });
+              this.log(`A plugin opened earlier asked to join "${room}"; the newer one keeps it`);
+              return;
+            }
+          }
           for (const [other, info] of peers) {
             if (other === ws || info.role !== "plugin") continue;
             peers.delete(other);

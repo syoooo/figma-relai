@@ -22,8 +22,8 @@ function connect(core: RelayCore<FakeSocket>): FakeSocket {
   return ws;
 }
 
-function join(core: RelayCore<FakeSocket>, ws: FakeSocket, room: string, role?: string) {
-  core.handleMessage(ws, JSON.stringify({ type: "join", id: `join-${room}-${role}`, room, role }));
+function join(core: RelayCore<FakeSocket>, ws: FakeSocket, room: string, role?: string, meta?: Record<string, unknown>) {
+  core.handleMessage(ws, JSON.stringify({ type: "join", id: `join-${room}-${role}`, room, role, ...(meta ? { meta } : {}) }));
 }
 
 describe("RelayCore", () => {
@@ -171,6 +171,33 @@ describe("RelayCore", () => {
     expect(older.ofType("broadcast").length).toBe(0);
     core.handleMessage(older, JSON.stringify({ type: "message", room: "r1", message: { id: "m1", result: {} } }));
     expect(older.ofType("error").at(-1)?.message).toBe("Must join room first");
+  });
+
+  // After the relay restarts, every open panel dials back in whatever order
+  // their timers fire; the room stays with the panel opened last
+  test("a panel opened earlier that rejoins after the newer one does not take the room back", () => {
+    const core = new RelayCore<FakeSocket>();
+    const agent = connect(core);
+    const older = connect(core);
+    const newer = connect(core);
+    join(core, agent, "r1", "agent");
+    join(core, newer, "r1", "plugin", { openedAt: 2000 });
+    join(core, older, "r1", "plugin", { openedAt: 1000 });
+
+    expect(older.ofType("superseded")).toEqual([{ type: "superseded", room: "r1" }]);
+    expect(newer.ofType("superseded")).toEqual([]);
+    core.handleMessage(agent, JSON.stringify({ type: "message", room: "r1", message: { id: "m1", command: "create_node", params: {} } }));
+    expect(newer.ofType("broadcast").length).toBe(1);
+    expect(older.ofType("broadcast").length).toBe(0);
+  });
+
+  test("a panel that does not say when it was opened takes over as before", () => {
+    const core = new RelayCore<FakeSocket>();
+    const older = connect(core);
+    const newer = connect(core);
+    join(core, newer, "r1", "plugin", { openedAt: 2000 });
+    join(core, older, "r1", "plugin");
+    expect(newer.ofType("superseded")).toEqual([{ type: "superseded", room: "r1" }]);
   });
 
   test("a plugin joining again on its own socket is not told it was taken over", () => {
