@@ -259,22 +259,44 @@ const CORNER_FIELDS = [
   "bottomRightRadius",
 ] as const;
 
-// Follow alias chains to a concrete value (depth-capped)
+// The mode a node sees in each collection: the explicit modes set on the node
+// and its ancestors, the nearest one winning. A collection not named here is
+// in its default mode. Memoized per scan, since siblings share their parents.
+type Modes = Record<string, string>;
+
+function modesFor(node: BaseNode | null, memo: Map<string, Modes>): Modes {
+  if (!node) return {};
+  const hit = memo.get(node.id);
+  if (hit) return hit;
+  const own = (node as Partial<ExplicitVariableModesMixin>).explicitVariableModes ?? {};
+  const modes = { ...modesFor(node.parent, memo), ...own };
+  memo.set(node.id, modes);
+  return modes;
+}
+
+// Follow alias chains to a concrete value (depth-capped). Every variable on
+// the chain is read in the mode the node sees in that variable's collection.
 async function resolveVariableValue(
   variable: Variable,
-  modeId: string,
+  modes: Modes,
+  defaultModeOf: (collectionId: string) => Promise<string | undefined>,
   depth = 0
 ): Promise<VariableValue | null> {
-  const value = variable.valuesByMode[modeId] ?? Object.values(variable.valuesByMode)[0];
+  const modeId = modes[variable.variableCollectionId] ?? (await defaultModeOf(variable.variableCollectionId));
+  const value = (modeId !== undefined ? variable.valuesByMode[modeId] : undefined) ?? Object.values(variable.valuesByMode)[0];
   if (value === undefined) return null;
   if (typeof value === "object" && value !== null && "type" in value && value.type === "VARIABLE_ALIAS") {
     if (depth >= 5) return null;
     const next = await figma.variables.getVariableByIdAsync(value.id);
     if (!next) return null;
-    const nextMode = Object.keys(next.valuesByMode)[0];
-    return resolveVariableValue(next, nextMode, depth + 1);
+    return resolveVariableValue(next, modes, defaultModeOf, depth + 1);
   }
   return value;
+}
+
+interface CandidatePool {
+  colors: Array<ColorCandidate & { scopes: readonly VariableScope[] }>;
+  numbers: Array<{ id: string; name: string; value: number; scopes: readonly VariableScope[] }>;
 }
 
 registerHandler("scan_token_drift", async (params) => {
@@ -288,38 +310,45 @@ registerHandler("scan_token_drift", async (params) => {
     if (!root) throw new Error(`Node not found: ${params.nodeId}`);
   }
 
-  // Candidate pool: local variables, resolved to concrete values + scopes
-  const colorCandidates: Array<ColorCandidate & { scopes: readonly VariableScope[] }> = [];
-  const numberCandidates: Array<{
-    id: string;
-    name: string;
-    value: number;
-    scopes: readonly VariableScope[];
-  }> = [];
+  // Candidate pool: local variables, resolved to concrete values + scopes in
+  // the modes a node sees. A value in another mode is not what the node shows,
+  // so matching it would bind a variable that changes the node's color.
   const localCollections = await figma.variables.getLocalVariableCollectionsAsync();
+  const defaultModes = new Map<string, string | undefined>(localCollections.map((c) => [c.id, c.defaultModeId]));
+  const defaultModeOf = async (collectionId: string): Promise<string | undefined> => {
+    if (!defaultModes.has(collectionId)) {
+      // An alias into a library collection
+      const collection = await figma.variables.getVariableCollectionByIdAsync(collectionId).catch(() => null);
+      defaultModes.set(collectionId, collection?.defaultModeId);
+    }
+    return defaultModes.get(collectionId);
+  };
+  const localVariables: Variable[] = [];
   for (const collection of localCollections) {
-    const modeId = collection.modes[0]?.modeId;
     for (const varId of collection.variableIds) {
       const variable = await figma.variables.getVariableByIdAsync(varId);
-      if (!variable) continue;
-      const value = await resolveVariableValue(variable, modeId);
-      if (variable.resolvedType === "COLOR" && value && typeof value === "object" && "r" in value) {
-        colorCandidates.push({
-          id: variable.id,
-          name: variable.name,
-          color: value as RGB,
-          scopes: variable.scopes,
-        });
-      } else if (variable.resolvedType === "FLOAT" && typeof value === "number") {
-        numberCandidates.push({
-          id: variable.id,
-          name: variable.name,
-          value,
-          scopes: variable.scopes,
-        });
-      }
+      if (variable && (variable.resolvedType === "COLOR" || variable.resolvedType === "FLOAT")) localVariables.push(variable);
     }
   }
+  const pools = new Map<string, CandidatePool>();
+  const poolFor = async (modes: Modes): Promise<CandidatePool> => {
+    const key = JSON.stringify(Object.entries(modes).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
+    const cached = pools.get(key);
+    if (cached) return cached;
+    const pool: CandidatePool = { colors: [], numbers: [] };
+    for (const variable of localVariables) {
+      const value = await resolveVariableValue(variable, modes, defaultModeOf);
+      if (variable.resolvedType === "COLOR" && value && typeof value === "object" && "r" in value) {
+        pool.colors.push({ id: variable.id, name: variable.name, color: value as RGB, scopes: variable.scopes });
+      } else if (variable.resolvedType === "FLOAT" && typeof value === "number") {
+        pool.numbers.push({ id: variable.id, name: variable.name, value, scopes: variable.scopes });
+      }
+    }
+    pools.set(key, pool);
+    return pool;
+  };
+  const modeMemo = new Map<string, Modes>();
+  const { colors: colorCandidates, numbers: numberCandidates } = await poolFor({});
 
   if (colorCandidates.length === 0 && numberCandidates.length === 0) {
     return {
@@ -357,12 +386,14 @@ registerHandler("scan_token_drift", async (params) => {
       await delay(10);
     }
 
+    const pool = await poolFor(modesFor(node, modeMemo));
+
     // Paint drift (fills + strokes), skipping already-bound paints
     for (const listProp of ["fills", "strokes"] as const) {
       const paints = (node as unknown as Record<string, unknown>)[listProp];
       if (!Array.isArray(paints)) continue;
       const allowedPaintScopes = paintScopesFor(node, listProp);
-      const scopedColors = colorCandidates.filter((c) => scopeAllows(c.scopes, allowedPaintScopes));
+      const scopedColors = pool.colors.filter((c) => scopeAllows(c.scopes, allowedPaintScopes));
       for (let pi = 0; pi < paints.length; pi++) {
         const paint = paints[pi] as SolidPaint;
         if (paint.type !== "SOLID" || paint.boundVariables?.color) continue;
@@ -405,7 +436,7 @@ registerHandler("scan_token_drift", async (params) => {
       const boundKeys: readonly string[] =
         field === "cornerRadius" ? ["cornerRadius", ...CORNER_FIELDS] : [field];
       if (boundKeys.some((k) => bv?.[k])) continue;
-      const candidate = numberCandidates.find(
+      const candidate = pool.numbers.find(
         (c) =>
           Math.round(c.value * 100) === Math.round(value * 100) &&
           scopeAllows(c.scopes, NUMBER_FIELD_SCOPES[field])

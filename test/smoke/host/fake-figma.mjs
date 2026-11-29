@@ -114,6 +114,7 @@ function makeNode(file, type, init = {}) {
     };
   }
   if (CONTAINERS.has(type)) addChildren(node);
+  if (type !== 'DOCUMENT') addModes(file, node);
   if (type === 'PAGE') addPage(file, node);
   if (type !== 'DOCUMENT' && type !== 'PAGE') addScene(file, node, type, init);
   if (type === 'TEXT') addText(file, node);
@@ -187,6 +188,26 @@ function addChildren(node) {
   node.findChildren = (cb = () => true) => kids.filter(cb);
   node.findChild = (cb) => kids.find(cb) ?? null;
   node.findAllWithCriteria = ({ types } = {}) => node.findAll((n) => !types || types.includes(n.type));
+}
+
+// Explicit variable modes, on pages and scene nodes. Under dynamic-page access
+// Figma takes the collection object; the deprecated id form throws.
+function addModes(file, node) {
+  let modes = {};
+  const collectionOf = (c, fn) => {
+    if (typeof c === 'string') throw new Error(`${fn}: pass the collection, not its id (dynamic-page)`);
+    return c.id;
+  };
+  Object.defineProperty(node, 'explicitVariableModes', { get: () => ({ ...modes }), enumerable: true });
+  node.setExplicitVariableModeForCollection = (collection, modeId) => {
+    modes = { ...modes, [collectionOf(collection, 'setExplicitVariableModeForCollection')]: modeId };
+    touch(file, node, 'explicitVariableModes');
+  };
+  node.clearExplicitVariableModeForCollection = (collection) => {
+    const { [collectionOf(collection, 'clearExplicitVariableModeForCollection')]: _gone, ...rest } = modes;
+    modes = rest;
+    touch(file, node, 'explicitVariableModes');
+  };
 }
 
 function addPage(file, page) {
@@ -331,6 +352,7 @@ function addScene(file, node, type, init) {
       } catch {}
     }
     if (type === 'TEXT') c._setText(node.characters);
+    for (const [id, m] of Object.entries(node.explicitVariableModes)) c.setExplicitVariableModeForCollection({ id }, m);
     for (const kid of node.children ?? []) c._append(kid.clone());
     (node.parent ?? file.currentPage)._append(c);
     return c;
