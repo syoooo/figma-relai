@@ -49,6 +49,16 @@ export interface CodeRunWalls {
 
 let codeRunWalls: CodeRunWalls | null = null;
 
+// After a script that changed the canvas the result asks the agent to look at
+// it before finishing. Once is enough: the reminder waits for a screenshot
+// before it is given again.
+let lookAsked = false;
+
+/** A screenshot or export was taken: the next script that changes the canvas asks again. */
+export function noteLooked(): void {
+  lookAsked = false;
+}
+
 export function setCodeRunWalls(walls: CodeRunWalls): void {
   codeRunWalls = walls;
 }
@@ -289,6 +299,14 @@ registerHandler("execute_code", async (params) => {
   if (restored) warnings.unshift(restored);
   postLawNotice(params.commandId, law);
 
+  // The nodes checked above are the ones the script made or changed and that
+  // are still there (a node it made and removed again is not)
+  let look: string | undefined;
+  if (lintTargets.size > 0 && !lookAsked) {
+    lookAsked = true;
+    look = `Before you finish, take a screenshot of what this script changed (${[...lintTargets.keys()].slice(0, 5).join(", ")}) to check it looks right.`;
+  }
+
   return {
     result,
     logs,
@@ -296,5 +314,6 @@ registerHandler("execute_code", async (params) => {
     ...(truncated ? { truncated } : {}),
     ...(law.length > 0 ? { law } : {}),
     ...(violations.length > 0 ? { violations } : {}),
+    ...(look ? { look } : {}),
   };
 });

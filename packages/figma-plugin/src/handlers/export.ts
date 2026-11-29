@@ -1,6 +1,7 @@
 import { registerHandler } from "../dispatcher.js";
 import { getNodeById } from "../utils/node-helpers.js";
 import { uint8ArrayToBase64 } from "../utils/base64.js";
+import { noteLooked } from "./execute-code.js";
 
 registerHandler("export_node_as_image", async (params) => {
   const node = await getNodeById(params.nodeId as string);
@@ -13,6 +14,7 @@ registerHandler("export_node_as_image", async (params) => {
     format: format as "PNG" | "JPG" | "SVG" | "PDF",
     constraint: { type: "SCALE", value: scale },
   });
+  noteLooked();
 
   return {
     format,
@@ -52,6 +54,7 @@ registerHandler("get_screenshot", async (params) => {
     format: "PNG",
     constraint: { type: "SCALE", value: scale },
   });
+  noteLooked();
 
   // Not every model gets to see the image — a team allowlist can strip vision
   // and leave the assistant staring at a blob. The measurements it would have

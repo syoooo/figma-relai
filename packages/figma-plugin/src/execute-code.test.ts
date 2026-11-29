@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import { RelaiError, type LawNotice } from "@figma-relai/shared";
 import { dispatch } from "./dispatcher.js";
 import { LEGACY_MAX_RESULT_CHARS } from "./utils/serialize-result.js";
-import { setCodeRunWalls } from "./handlers/execute-code.js";
+import { noteLooked, setCodeRunWalls } from "./handlers/execute-code.js";
+import "./handlers/export.js";
 import type { VoiceSnap, Walls } from "./wall-core.js";
 
 // Just enough of the figma global to run a script: code execution allowed,
@@ -33,6 +34,7 @@ beforeEach(() => {
   afterCode = [];
   guardsStored = "";
   nodes.clear();
+  noteLooked();
   fakeFigma = {
     skipInvisibleInstanceChildren: false,
     // Storage says the opposite of the walls: execute_code must not read it
@@ -225,5 +227,57 @@ describe("execute_code after the script", () => {
     expect(posted).toEqual([
       { type: "law-notice", commandId: "req-9", command: "execute_code", notices: [{ kind: "script_breach", violations: [violation] }] },
     ]);
+  });
+});
+
+// A script that changed the canvas reminds the agent to look before it
+// finishes, once: not again until a screenshot has been taken since.
+describe("the reminder to look at the canvas", () => {
+  const page = { id: "0:1", name: "Page 1", type: "PAGE", parent: null };
+  const card = () => ({
+    id: "41:1",
+    name: "Card",
+    type: "FRAME",
+    parent: page,
+    width: 100,
+    height: 40,
+    fills: [],
+    children: [],
+    exportAsync: async () => new Uint8Array([137, 80, 78, 71]),
+  });
+  const rename = "const n = await figma.getNodeByIdAsync('41:1'); n.name = 'Card / done'; return n.id;";
+  const run = async (code: string) => (await dispatch("execute_code", { code })) as { look?: string };
+
+  test("a script that changed a node names it in one sentence", async () => {
+    nodes.set("41:1", card());
+    const out = await run(rename);
+    expect(out.look).toBe("Before you finish, take a screenshot of what this script changed (41:1) to check it looks right.");
+  });
+
+  test("it is not repeated until a screenshot has been taken", async () => {
+    nodes.set("41:1", card());
+    expect((await run(rename)).look).toBeDefined();
+    expect((await run(rename)).look).toBeUndefined();
+    await dispatch("get_screenshot", { nodeId: "41:1" });
+    expect((await run(rename)).look).toBeDefined();
+  });
+
+  test("a script that only read the canvas gets none", async () => {
+    nodes.set("41:1", card());
+    expect((await run("const n = await figma.getNodeByIdAsync('41:1'); return n.id;")).look).toBeUndefined();
+  });
+
+  test("a script that changed only a variable gets none", async () => {
+    nodes.set("41:1", card());
+    fakeFigma.variables = { getVariableByIdAsync: async (id: string) => ({ id, name: "color/bg" }) };
+    const out = await run("const v = await figma.variables.getVariableByIdAsync('VariableID:9:9'); v.name = 'color/surface'; return v.id;");
+    expect(out.look).toBeUndefined();
+  });
+
+  test("a script that threw gets none", async () => {
+    nodes.set("41:1", card());
+    const error = await failure({ code: `${rename.replace("return n.id;", "")} throw new Error('late');` });
+    expect(error.code).toBe("script_error");
+    expect((await run(rename)).look).toBeDefined();
   });
 });
