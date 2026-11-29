@@ -16,6 +16,7 @@
 // --keep leaves what item 58 made, to look at in Dev Mode. Results: <work>/unattended-
 // <time>/ (<id>.json for each item, summary.txt, summary.json, server.log). Exit 1 when
 // an item fails or errors.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -28,6 +29,10 @@ import { waitRoom } from '../lib/figma.mjs';
 
 const D = path.dirname(new URL(import.meta.url).pathname);
 const DRIVERS = path.join(D, '..', 'drivers');
+// Nobody is at the Mac for most of the run, so it may sleep mid-item; on wake every timer
+// fires at once and an item fails on minutes it never ran. caffeinate ends with this
+// process; -s also holds a wake that the system started on its own.
+if (process.platform === 'darwin') spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(`--${name}`);
 const opt = (name, dflt) => {
