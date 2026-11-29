@@ -24,6 +24,8 @@ interface VoiceFingerprint {
     strokeWeight: Array<{ value: number; count: number; share: number }>;
   };
   tokenizedPaintRate: number;
+  // Layers with a fill — the sample tokenizedPaintRate is taken over
+  paintedNodes: number;
   instanceRate: number;
 }
 
@@ -121,6 +123,7 @@ function computeFingerprint(pages: PageNode[]): VoiceFingerprint {
       strokeWeight: top(strokeW),
     },
     tokenizedPaintRate: paintBearing ? Math.round((paintBound / paintBearing) * 100) / 100 : 1,
+    paintedNodes: paintBearing,
     instanceRate: leafish + instances ? Math.round((instances / (leafish + instances)) * 100) / 100 : 0,
   };
 }
@@ -181,6 +184,11 @@ registerHandler("audit_voice_drift", async (params) => {
 
 // ─── Readiness score ────────────────────────────────────────────────
 
+// Bump on any change to how the score is computed, so a reader comparing two
+// runs can tell a changed file from a changed formula. 1 was the formula
+// before it carried a version.
+const READINESS_SCORING_VERSION = 2;
+
 registerHandler("audit_readiness", async () => {
   const conventions = figma.root.getSharedPluginData("relai", "conventions");
   const precedents = readMemory().length;
@@ -199,17 +207,22 @@ registerHandler("audit_readiness", async () => {
     ...(await figma.getLocalEffectStylesAsync()),
   ];
 
-  const parts = [
+  type Part = { key: string; score: number; max: number; gap: string; notScored?: string };
+  const parts: Part[] = [
     { key: "conventions", score: conventions.length > 0 ? 20 : 0, max: 20, gap: "Write file conventions (manage_conventions action:set) — naming rules, token routing, no-go zones." },
     { key: "precedents", score: Math.min(precedents, 15), max: 15, gap: "Record rulings as precedents as you adjudicate — the file learns your judgment." },
     { key: "semanticTokens", score: Math.round(semantic * 15), max: 15, gap: "Structure variable names semantically (group/step, e.g. color/interactive/primary)." },
     { key: "codeSyntax", score: variables.length ? Math.round((withWebSyntax / variables.length) * 10) : 0, max: 10, gap: "Give each variable a WEB code syntax (manage_variables action:set_code_syntax) so handoff and code tools name the token your code uses." },
-    { key: "tokenizedPaint", score: Math.round(fp.tokenizedPaintRate * 20), max: 20, gap: "Bind hardcoded paints to variables (manage_variables action:tokenize)." },
+    // A page with no fills has nothing to tokenize; it is left out, not given full marks
+    { key: "tokenizedPaint", score: Math.round(fp.tokenizedPaintRate * 20), max: 20, gap: "Bind hardcoded paints to variables (manage_variables action:tokenize).", ...(fp.paintedNodes === 0 ? { notScored: "no filled layers on this page" } : {}) },
     { key: "components", score: components.length > 0 ? 10 : 0, max: 10, gap: "Componentize repeated UI so agents instantiate instead of redrawing." },
     { key: "styles", score: styles.length > 0 ? 10 : 0, max: 10, gap: "Publish shared text/effect styles." },
   ];
-  const score = parts.reduce((a, p) => a + p.score, 0);
-  const gaps = parts
+  // Out of 100 over the parts that had something to measure
+  const scored = parts.filter((p) => p.notScored === undefined);
+  const scoredMax = scored.reduce((a, p) => a + p.max, 0);
+  const score = Math.round((scored.reduce((a, p) => a + p.score, 0) / scoredMax) * 100);
+  const gaps = scored
     .map((p) => ({ ...p, missing: p.max - p.score }))
     .sort((a, b) => b.missing - a.missing)
     .filter((p) => p.missing > 0)
@@ -217,8 +230,10 @@ registerHandler("audit_readiness", async () => {
     .map((p) => ({ dimension: p.key, lost: p.missing, fix: p.gap }));
 
   return {
+    scoringVersion: READINESS_SCORING_VERSION,
     score,
-    parts: parts.map(({ key, score: s, max }) => ({ key, score: s, max })),
+    parts: scored.map(({ key, score: s, max }) => ({ key, score: s, max })),
+    notScored: parts.filter((p) => p.notScored !== undefined).map((p) => ({ dimension: p.key, reason: p.notScored })),
     topGaps: gaps,
     inputs: { variableCount: variables.length, variablesWithWebCodeSyntax: withWebSyntax, precedents, conventionsChars: conventions.length },
   };

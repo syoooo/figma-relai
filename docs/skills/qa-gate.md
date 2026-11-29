@@ -40,6 +40,7 @@ Verdict rules: any ghosts or health < 60 on a named key screen → BLOCK; readin
 ## Rules
 
 - Numbers unedited: report what the tools returned, never round a failing number into a passing one.
+- Not scored is not a pass: a score lists under `notScored` what had nothing in scope to measure. Name those parts next to the number; a key screen whose health comes back not scored is a NOTE, never a PASS. Scores carry a `scoringVersion` — compare two runs only when it matches.
 - Findings must carry evidence (counts, nodeIds) and a one-call fix each.
 - Offer — do not perform — fixes. The QA gate is a read-only pass; repairs are a separate, approved session.
 - If the designer wants the report in-file: create a page named `· QA Report <date>` and write the report as text there (ask first — it adds a page to their file).

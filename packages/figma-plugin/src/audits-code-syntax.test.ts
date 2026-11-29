@@ -63,12 +63,28 @@ describe("WEB code syntax", () => {
       inputs: { variablesWithWebCodeSyntax: number };
     };
     expect(out.parts.find((p) => p.key === "codeSyntax")).toEqual({ key: "codeSyntax", score: 5, max: 10 });
-    expect(out.parts.reduce((a, p) => a + p.max, 0)).toBe(100);
     expect(out.inputs.variablesWithWebCodeSyntax).toBe(2);
   });
 
   test("the node audit names the bound tokens that have none", async () => {
     const out = (await dispatch("audit_node_tokens", { nodeId: "5:6" })) as { noWebCodeSyntax: string[] };
     expect(out.noWebCodeSyntax).toEqual(["color/fg"]);
+  });
+});
+
+describe("readiness score honesty", () => {
+  test("a page with no filled layers leaves tokenized paint out instead of giving it full marks", async () => {
+    const out = (await dispatch("audit_readiness", {})) as {
+      scoringVersion: number;
+      score: number;
+      parts: Array<{ key: string; score: number; max: number }>;
+      notScored: Array<{ dimension: string; reason: string }>;
+    };
+    expect(out.notScored).toEqual([{ dimension: "tokenizedPaint", reason: "no filled layers on this page" }]);
+    expect(out.parts.map((p) => p.key)).not.toContain("tokenizedPaint");
+    // conventions 0/20, precedents 0/15, semantic names 15/15, code syntax 5/10,
+    // components 0/10, styles 0/10: 20 of the 80 points that were measured
+    expect(out.score).toBe(25);
+    expect(out.scoringVersion).toBe(2);
   });
 });

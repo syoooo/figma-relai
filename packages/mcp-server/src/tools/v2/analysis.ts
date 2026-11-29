@@ -114,10 +114,12 @@ async function runReadiness(sendCommand: SendCommandFn): Promise<CallToolResult>
   const data = (await sendCommand("audit_readiness", {}, 120000)) as {
     score?: number;
     topGaps?: Array<{ dimension: string; lost: number; fix: string }>;
+    notScored?: Array<{ dimension: string; reason: string }>;
   };
   const gaps = (data.topGaps ?? []).map((g) => `${g.dimension} (−${g.lost}): ${g.fix}`);
+  const unscored = (data.notScored ?? []).map((n) => `${n.dimension} (${n.reason})`).join(", ");
   return standardResult({
-    summary: `Agent-readiness: ${data.score ?? 0}/100.${gaps.length ? ` Top gaps: ${gaps.join(" | ")}` : " Fully wired."}`,
+    summary: `Agent-readiness: ${data.score ?? 0}/100.${gaps.length ? ` Top gaps: ${gaps.join(" | ")}` : " Fully wired."}${unscored ? ` Not scored: ${unscored}.` : ""}`,
     data,
     recommended_next:
       (data.score ?? 0) < 80
@@ -365,12 +367,17 @@ async function runOverallAudit(
 
   const inputs: HealthInputs = {
     color: color
-      ? { tokenCoverage: color.tokenCoverage ?? 0, unboundCount: color.unboundCount ?? 0 }
+      ? {
+          tokenCoverage: color.tokenCoverage ?? 0,
+          unboundCount: color.unboundCount ?? 0,
+          totalProperties: color.totalProperties ?? 0,
+        }
       : null,
     layout: layout
       ? {
           autoLayoutCoverage: layout.autoLayoutCoverage ?? 0,
           issueCount: layout.issues?.length ?? 0,
+          totalFrames: layout.totalFrames ?? 0,
         }
       : null,
     components: components
@@ -386,8 +393,12 @@ async function runOverallAudit(
   const excluded = (Object.keys(inputs) as Array<keyof HealthInputs>).filter((k) => !inputs[k]);
 
   const worst = [...health.categories].sort((a, b) => a.score - b.score)[0];
+  const unscored = health.notScored.map((n) => `${n.category} (${n.reason})`).join(", ");
   return standardResult({
-    summary: `Design health: ${health.score}/100 (grade ${health.grade}). Weakest area: ${worst ? `${worst.category} at ${worst.score}` : "n/a"}.`,
+    summary:
+      health.score === null
+        ? `Design health: not scored — ${unscored ? `nothing in scope to measure: ${unscored}` : "no aspect could be read"}.`
+        : `Design health: ${health.score}/100 (grade ${health.grade}). Weakest area: ${worst ? `${worst.category} at ${worst.score}` : "n/a"}.${unscored ? ` Not scored: ${unscored}.` : ""}`,
     data: {
       ...health,
       ...(excluded.length > 0 ? { excluded } : {}),
