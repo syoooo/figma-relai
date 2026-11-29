@@ -150,6 +150,7 @@ interface TokenDebtScan {
   noAliasLayer?: boolean;
   borrowedTokens?: Array<{ token: string; aliases: string; collection: string }>;
   borrowCount?: number;
+  layerAliases?: number;
   candidates?: Array<{ id: string; name: string; collection: string; scopes: string }>;
   seenUsed?: string[];
   allScopesByGroup?: Record<string, number>;
@@ -223,6 +224,7 @@ async function runTokenDebt(sendCommand: SendCommandFn, pageIds?: string[]): Pro
       borrowedTokens: borrows,
       borrowCount,
       borrowsTruncated,
+      layerAliases: head.layerAliases,
       unusedTokens: unused.slice(0, 40),
       unusedCount: unused.length,
       allScopesByGroup: head.allScopesByGroup,

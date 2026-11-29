@@ -363,9 +363,13 @@ registerHandler("audit_ghosts", async (params) => {
 // the fix is for both to point at the shared upstream instead.
 //
 // The taxonomy comes from the alias graph rather than a hardcoded list of group
-// names: a group that many different groups alias INTO is a foundation (General,
-// the colour ramps, Typography). Everything else is component-authored, and an
-// alias into one of those is a borrow.
+// names. An alias from one collection into another that never aliases back is a
+// layer (semantic tokens on primitives), never a borrow — a component's private
+// primitives in a lower collection are used by that one component only, so no
+// count of users could tell them from a borrow. Inside a collection, a group that
+// many different groups alias INTO is a foundation (General, the colour ramps,
+// Typography); everything else is component-authored, and an alias into one of
+// those is a borrow.
 // A property's default value can be bound to a variable, and that binding lives
 // on the DEFINITION, not on any node's boundVariables — instances only carry it
 // when they override. Reading it per instance (`instance.componentProperties`)
@@ -510,15 +514,49 @@ async function buildTokenGraph() {
     }
   }
 
+  // Which collections alias into which. A → B is a layer when B never reaches
+  // back to A, directly or through other collections; two collections that alias
+  // each other are one layer, and their aliases are judged by group.
+  const collectionEdges = new Map<string, Set<string>>();
+  for (const edge of aliasEdges) {
+    const target = byId.get(edge.toId);
+    if (!target || target.variableCollectionId === edge.from.variableCollectionId) continue;
+    const set = collectionEdges.get(edge.from.variableCollectionId) ?? new Set<string>();
+    set.add(target.variableCollectionId);
+    collectionEdges.set(edge.from.variableCollectionId, set);
+  }
+  const reaches = (from: string, to: string) => {
+    const seen = new Set<string>([from]);
+    const stack = [from];
+    while (stack.length) {
+      for (const next of collectionEdges.get(stack.pop()!) ?? []) {
+        if (next === to) return true;
+        if (!seen.has(next)) {
+          seen.add(next);
+          stack.push(next);
+        }
+      }
+    }
+    return false;
+  };
+  const isLayer = (from: Variable, target: Variable) =>
+    from.variableCollectionId !== target.variableCollectionId &&
+    !reaches(target.variableCollectionId, from.variableCollectionId);
+  const isBorrow = (from: Variable, target: Variable) =>
+    !isLayer(from, target) && group(from.name) !== group(target.name) && !hubs.has(group(target.name));
+
   // Borrows: component group → component group
   const borrows: Array<{ token: string; aliases: string; collection: string }> = [];
   const seenBorrow = new Set<string>();
+  let layerAliases = 0;
   for (const edge of aliasEdges) {
     const target = byId.get(edge.toId);
     if (!target) continue;
-    const fromGroup = group(edge.from.name);
-    const toGroup = group(target.name);
-    if (fromGroup === toGroup || hubs.has(toGroup)) continue;
+    if (isLayer(edge.from, target)) {
+      layerAliases++;
+      continue;
+    }
+    if (!isBorrow(edge.from, target)) continue;
     const key = edge.from.name + "→" + target.name;
     if (seenBorrow.has(key)) continue;
     seenBorrow.add(key);
@@ -529,7 +567,7 @@ async function buildTokenGraph() {
     });
   }
 
-  return { vars, byId, collName, aliasEdges, hubs, styleBound, borrows, group };
+  return { vars, byId, collName, aliasEdges, hubs, styleBound, borrows, layerAliases, isBorrow, group };
 }
 
 // Two faults a written rule can state but never catch: it can say "don't change
@@ -652,7 +690,7 @@ registerHandler("audit_dimension_stability", async (params) => {
 registerHandler("audit_node_tokens", async (params) => {
   const node = (await figma.getNodeByIdAsync(params.nodeId as string)) as SceneNode | null;
   if (!node) throw new Error(`Node not found: ${params.nodeId}`);
-  const { byId, hubs, group } = await buildTokenGraph();
+  const { byId, hubs, isBorrow } = await buildTokenGraph();
 
   const ids = new Set<string>();
   const subtree: SceneNode[] = [node];
@@ -693,7 +731,7 @@ registerHandler("audit_node_tokens", async (params) => {
       if (!alias || alias.type !== "VARIABLE_ALIAS" || !alias.id) continue;
       const target = byId.get(alias.id);
       if (!target) continue;
-      if (group(target.name) === group(v.name) || hubs.has(group(target.name))) continue;
+      if (!isBorrow(v, target)) continue;
       if (borrowed.some((b) => b.token === v.name && b.aliases === target.name)) continue;
       borrowed.push({ token: v.name, aliases: target.name });
     }
@@ -714,7 +752,7 @@ registerHandler("audit_node_tokens", async (params) => {
 registerHandler("audit_token_debt", async (params) => {
   const pages = await resolvePages(params.pageIds);
   const scopedToPages = Array.isArray(params.pageIds) && params.pageIds.length > 0;
-  const { vars, collName, aliasEdges, hubs, styleBound, borrows, group } = await buildTokenGraph();
+  const { vars, collName, aliasEdges, hubs, styleBound, borrows, layerAliases, group } = await buildTokenGraph();
 
   // Usage: nodes plus other variables
   const usedByNode = new Set<string>();
@@ -775,11 +813,13 @@ registerHandler("audit_token_debt", async (params) => {
     foundationGroups: [...hubs].sort(),
     borrowedTokens: borrows.slice(0, 40),
     borrowCount: borrows.length,
+    layerAliases,
     candidates,
     seenUsed,
     allScopesByGroup: wideOpenByGroup,
     criterion:
-      "A foundation group is aliased into by 3+ other groups; anything else is component-authored. " +
+      "An alias into another collection that never aliases back is a layer, not a borrow (counted in layerAliases). " +
+      "Within a collection, a foundation group is aliased into by 3+ other groups or bound by a style; anything else is component-authored. " +
       "Borrow = alias from one component group into another. Unused = no node binding and no alias pointing at it" +
       (scopedToPages ? " (scoped to the pages given — run without pageIds before deleting anything)" : ""),
   };

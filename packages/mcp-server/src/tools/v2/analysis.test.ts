@@ -130,4 +130,10 @@ describe("token_debt borrow count", () => {
     expect(res.data.borrowCount).toBe(3);
     expect(res.data.borrowsTruncated).toBe(false);
   });
+
+  test("the layer aliases the plugin set aside reach the result", async () => {
+    tokenDebtScan = { ...scan(1, 1), layerAliases: 94 };
+    const res = parse(await analyzeDesign({ aspect: "token_debt" }));
+    expect(res.data.layerAliases).toBe(94);
+  });
 });
