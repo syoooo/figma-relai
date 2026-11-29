@@ -186,7 +186,8 @@ describe("execute_code after the script", () => {
     const page = { id: "0:9", name: "Brand / Masters", type: "PAGE", parent: null };
     for (const id of ["31:1", "31:2"]) nodes.set(id, { id, name: id, type: "RECTANGLE", parent: page });
     guardsStored = JSON.stringify({ pages: ["0:9"] });
-    const out = (await dispatch("execute_code", { code: "return ['31:1', '31:2'];", commandId: "req-8" })) as {
+    const code = "const ids = ['31:1', '31:2']; for (const id of ids) (await figma.getNodeByIdAsync(id)).name = 'x'; return ids;";
+    const out = (await dispatch("execute_code", { code, commandId: "req-8" })) as {
       law?: LawNotice[];
       violations?: unknown[];
       warnings?: string[];
@@ -196,6 +197,19 @@ describe("execute_code after the script", () => {
     expect(out.law).toEqual([{ kind: "script_breach", violations: [violation] } as LawNotice]);
     expect(out.warnings?.some((w) => w.startsWith("GUARD VIOLATION:"))).toBe(true);
     expect(posted).toEqual([{ type: "law-notice", commandId: "req-8", command: "execute_code", notices: out.law }]);
+  });
+
+  test("a script with nothing in it that could write may return ids on a no-go page: that is a report, not a breach", async () => {
+    const page = { id: "0:9", name: "Brand / Masters", type: "PAGE", parent: null };
+    nodes.set("31:1", { id: "31:1", name: "Logo", type: "COMPONENT", parent: page });
+    guardsStored = JSON.stringify({ pages: ["0:9"] });
+    const out = (await dispatch("execute_code", {
+      code: "const n = await figma.getNodeByIdAsync('31:1'); return { id: n.id, name: n.name };",
+      commandId: "req-10",
+    })) as { law?: LawNotice[]; violations?: unknown[]; warnings?: string[] };
+    expect(out.violations).toBeUndefined();
+    expect(out.law).toBeUndefined();
+    expect(posted).toEqual([]);
   });
 
   test("a script that throws is still checked for nodes it made on a no-go page", async () => {

@@ -235,7 +235,11 @@ registerHandler("execute_code", async (params) => {
   for (const node of relaiCreated) {
     if (node?.id) lintTargets.set(node.id, node);
   }
-  const returnedIds = nodeIdsInText(asText ?? "");
+  // A script with nothing in it that could write edited nothing: the ids it
+  // returns are what it read, not what it touched, so they are not linted and
+  // a node it found on a no-go page is not a breach
+  const mayWrite = scriptMayWrite(code);
+  const returnedIds = mayWrite ? nodeIdsInText(asText ?? "") : [];
   for (const nodeId of returnedIds) {
     if (lintTargets.has(nodeId)) continue;
     try {
@@ -272,7 +276,7 @@ registerHandler("execute_code", async (params) => {
   // The lint above only sees nodes relai made or the script returned. A script
   // that edits the file and reports prose gets checked by nothing at all —
   // which is exactly how a lost slot ships.
-  if (lintTargets.size === 0 && scriptMayWrite(code)) {
+  if (lintTargets.size === 0 && mayWrite) {
     warnings.push(
       "This script writes to the file but returned no node ids, so the silent-mistake lint had nothing to check. Return the ids of everything you created or mutated."
     );

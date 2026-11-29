@@ -117,7 +117,7 @@ Each should return an **immediate, specific error** (never a 30 s timeout):
 ### The file's no
 
 47. **A law rejection does not look like a crash**: in one session, trigger a no-go rejection and a genuinely failing `execute_figma` → the rejection is vermilion with a hairline rule at its left edge and a faint wash; the crash is plain error red. The colour keys on the error code, not the wording (item 69). The NO-GO count in the file card is vermilion while a fence stands, and the timestamp column does not shift by a pixel between the two.
-48. **Reading a guarded page is not writing to it**: run a script that only *reads* a no-go page — list page names, return the guards value, resolve a component's id — → no rejection. A page id in a result is data, not a confession.
+48. **Reading a guarded page is not writing to it**: run a script that only *reads* a no-go page — list page names, return the guards value, resolve a component's id, return the id of a node it found there — → no rejection, no breach. A page or node id in a result is data, not a confession, unless the script could have written.
 49. **The scope lock covers a page and survives a reload**: flip the lock with **nothing** selected → it means the current page; reload the plugin → still locked, and the switch still says so.
 
 ### Lineage & token

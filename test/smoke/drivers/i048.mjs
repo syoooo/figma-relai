@@ -23,8 +23,8 @@ export default async function (ctx) {
     const row = rows.find((x) => !x.notice && /execute/.test(x.cmd));
     return { ok: !!row && row.st === 'ok' && !row.law && !rows.some((x) => x.notice), detail: rows.slice(0, 3) };
   });
-  // Returning a node's id is how scripts report what they edited; record how a read that
-  // returns one is treated
+  // Returning a node's id is how a writing script reports what it edited; from a script
+  // with nothing in it that could write, the id is what it read
   const withId = await ctx.script(read('{ textId: t && t.id }'), { note: 'read-only script that returns a node id on the guarded page' });
-  ctx.note('readReturningNodeId', { outcome: withId.outcome, code: withId.code, law: withId.json?.law, warnings: withId.json?.warnings });
+  ctx.check('a read that returns a node id on the guarded page is not a breach', !withId.isError && withId.json?.result?.textId === fx.fencedTextId && !withId.json?.law && !withId.json?.violations && !/VIOLATION/.test(withId.text), { outcome: withId.outcome, law: withId.json?.law, warnings: withId.json?.warnings });
 }
