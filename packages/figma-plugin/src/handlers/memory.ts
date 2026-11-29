@@ -3,7 +3,7 @@
 // shared plugin data on the document root so they travel with the file and
 // reach every future session from any AI client.
 
-import type { MemoryOpResultMessage } from "@figma-relai/shared";
+import { RelaiError, type MemoryOpResultMessage } from "@figma-relai/shared";
 import { registerHandler } from "../dispatcher.js";
 import { failureField } from "../panel-failure.js";
 import { isDeletedVariable } from "../utils/variables.js";
@@ -121,7 +121,8 @@ async function resolveRefs(refs: unknown, withFingerprints = true): Promise<Prec
       else missing.push(id === raw ? `"${raw}"` : `"${raw}" (as ${id})`);
     }
     if (missing.length) {
-      throw new Error(
+      throw new RelaiError(
+        "invalid_params",
         `No variable found for token ref ${missing.join(", ")} — nothing was saved. ` +
           `Pass variable ids as "VariableID:N:M" (manage_variables action:list shows them).`
       );
@@ -339,7 +340,7 @@ registerHandler("list_precedents", async (params) => {
 export function removePrecedentById(id: string): { removed: string; count: number } {
   const entries = readMemory();
   const next = entries.filter((e) => e.id !== id);
-  if (next.length === entries.length) throw new Error(`No precedent with id "${id}".`);
+  if (next.length === entries.length) throw new RelaiError("invalid_params", `No precedent with id "${id}" — nothing was changed.`);
   writeMemory(next);
   return { removed: id, count: next.length };
 }
@@ -352,7 +353,7 @@ registerHandler("update_precedent", async (params) => {
   const id = params.id as string;
   const entries = readMemory();
   const existing = entries.find((e) => e.id === id);
-  if (!existing) throw new Error(`No precedent with id "${id}".`);
+  if (!existing) throw new RelaiError("invalid_params", `No precedent with id "${id}" — nothing was changed.`);
   const { kind, text } = validatePrecedentInput(params.kind ?? existing.kind, params.text ?? existing.text);
   const updated: PrecedentEntry = {
     ...existing,

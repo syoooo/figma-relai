@@ -20,6 +20,7 @@ export default async function (ctx) {
   const ghost = 'VariableID:9999:9999';
   const bad = await ctx.call('manage_conventions', { action: 'record_precedent', kind: 'decision', text: 'relai-smoke 60: names no variable.', refs: { tokens: [ghost] } }, { note: 'record with an id that names no variable' });
   ctx.check('an id that names no variable is an error that says nothing was saved', bad.isError && /No variable found for token ref/.test(bad.text) && /nothing was saved/.test(bad.text), { code: bad.code, outcome: bad.outcome, text: bad.text.slice(0, 300) });
+  ctx.check('and is not_applied, so the agent fixes it and sends it again', bad.outcome === 'not_applied' && bad.code === 'invalid_params', { code: bad.code, outcome: bad.outcome });
   const after = await ctx.call('manage_conventions', { action: 'list_precedents' }, { note: 'precedents after the refused ref' });
   ctx.check('the refused precedent is not in the list', !/names no variable/.test(after.text), after.text.slice(0, 300));
   ctx.note('precedents before', before.text.slice(0, 200));

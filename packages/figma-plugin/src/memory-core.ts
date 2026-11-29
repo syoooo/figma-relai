@@ -4,6 +4,7 @@
 // data on the document root; this module owns validation, capacity and the
 // ref index used for in-band surfacing on write results.
 
+import { RelaiError } from "@figma-relai/shared";
 import { PanelFailureError } from "./panel-failure.js";
 
 export type PrecedentKind = "decision" | "intent" | "correction";
@@ -40,7 +41,7 @@ const KINDS: PrecedentKind[] = ["decision", "intent", "correction"];
 
 export function validatePrecedentInput(kind: unknown, text: unknown): { kind: PrecedentKind; text: string } {
   if (typeof text !== "string" || text.trim().length === 0) {
-    throw new Error("Precedent text is required — one sentence stating the adjudication.");
+    throw new RelaiError("invalid_params", "Precedent text is required — one sentence stating the adjudication.");
   }
   const trimmed = text.trim();
   if (trimmed.length > PRECEDENT_TEXT_MAX) {
@@ -51,7 +52,7 @@ export function validatePrecedentInput(kind: unknown, text: unknown): { kind: Pr
   }
   const k = (kind ?? "intent") as PrecedentKind;
   if (!KINDS.includes(k)) {
-    throw new Error(`Unknown precedent kind "${String(kind)}" — use decision | intent | correction.`);
+    throw new RelaiError("invalid_params", `Unknown precedent kind "${String(kind)}" — use decision | intent | correction.`);
   }
   return { kind: k, text: trimmed };
 }

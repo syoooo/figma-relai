@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { dispatch } from "./dispatcher.js";
+import { classifyError } from "./call-outcome.js";
 import {
   attachPrecedents,
   precedentsChangedSinceRecorded,
@@ -72,6 +73,27 @@ describe("precedent token refs", () => {
     await expect(record({ tokens: ["VariableID:4:4"] })).rejects.toThrow(
       'No variable found for token ref "VariableID:4:4" (deleted from this file) — nothing was saved.'
     );
+    expect(readMemory()).toEqual([]);
+  });
+
+  test("a refused precedent says nothing changed (not_applied), so it can be fixed and sent again", async () => {
+    const outcomeOf = async (p: Promise<unknown>) => {
+      try {
+        await p;
+      } catch (error) {
+        return classifyError(error, { phase: "handler", write: true });
+      }
+      throw new Error("expected a refusal");
+    };
+    for (const refused of [
+      record({ tokens: ["9:9"] }),
+      dispatch("record_precedent", { text: " " }),
+      dispatch("record_precedent", { text: "x", kind: "rule" }),
+      dispatch("remove_precedent", { id: "nope" }),
+      dispatch("update_precedent", { id: "nope", text: "x" }),
+    ]) {
+      expect(await outcomeOf(refused)).toMatchObject({ code: "invalid_params", outcome: "not_applied", retry: "fix_input" });
+    }
     expect(readMemory()).toEqual([]);
   });
 
