@@ -1,6 +1,6 @@
 # QA gate — the full physical, on demand
 
-Human-triggered, review-moment audit of a file (or a set of pages). Run it when the designer says "体检" / "is this ready for review?" / before a library merge. It composes the gauges into one report with receipts.
+Human-triggered, review-moment audit of a file (or a set of pages). Run it when the designer asks for a full check-up / "is this ready for review?" / before a library merge. It composes the gauges into one report with receipts.
 
 ## The pass
 
