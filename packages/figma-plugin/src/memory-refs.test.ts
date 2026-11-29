@@ -232,3 +232,37 @@ describe("a precedent's node changed since it was recorded", () => {
     expect(readMemory()[0].refs?.nodes).toEqual([{ id: "8:8", name: "Hero" }]);
   });
 });
+
+// Commands run concurrently, and resolving refs awaits Figma. Each write must
+// start from the memory as it is after that wait, or a write that landed in
+// between is lost.
+describe("precedent writes that overlap", () => {
+  test("two updates with refs sent at once both stay", async () => {
+    await record({});
+    await record({});
+    const [a, b] = readMemory().map((e) => e.id);
+    await Promise.all([
+      dispatch("update_precedent", { id: a, text: "first, now on the card", refs: { nodes: ["5:6"] } }),
+      dispatch("update_precedent", { id: b, text: "second, now on the badge", refs: { tokens: ["VariableID:1:23"] } }),
+    ]);
+    const byId = new Map(readMemory().map((e) => [e.id, e]));
+    expect(byId.get(a)?.text).toBe("first, now on the card");
+    expect(byId.get(b)?.text).toBe("second, now on the badge");
+    expect(byId.get(a)?.refs?.nodes?.[0]?.id).toBe("5:6");
+    expect(byId.get(b)?.refs?.tokens?.[0]?.id).toBe("VariableID:1:23");
+  });
+
+  test("two precedents with refs recorded at once are both kept", async () => {
+    await Promise.all([record({ nodes: ["5:6"] }), record({ tokens: ["VariableID:1:23"] })]);
+    expect(readMemory()).toHaveLength(2);
+  });
+
+  test("an update whose precedent was removed while its refs resolved changes nothing", async () => {
+    await record({});
+    const [id] = readMemory().map((e) => e.id);
+    const update = dispatch("update_precedent", { id, text: "too late", refs: { nodes: ["5:6"] } });
+    await dispatch("remove_precedent", { id });
+    await expect(update).rejects.toThrow(`No precedent with id "${id}" — nothing was changed.`);
+    expect(readMemory()).toEqual([]);
+  });
+});

@@ -161,15 +161,17 @@ export async function recordPrecedent(params: {
   source?: PrecedentSource;
 }): Promise<{ id: string; count: number }> {
   const { kind, text } = validatePrecedentInput(params.kind, params.text);
+  // An approval reason is recorded before the approved write runs, so a
+  // fingerprint taken now would report that very write as a change
+  const refs = await resolveRefs(params.refs, params.source !== "gate");
+  // Read after the wait: a precedent written meanwhile must not be lost
   const entries = readMemory();
   const entry: PrecedentEntry = {
     id: makeId(),
     date: new Date().toISOString().slice(0, 10),
     kind,
     text,
-    // An approval reason is recorded before the approved write runs, so a
-    // fingerprint taken now would report that very write as a change
-    refs: await resolveRefs(params.refs, params.source !== "gate"),
+    refs,
     source: params.source ?? "chat",
   };
   assertCapacity(entries, entry);
@@ -351,16 +353,16 @@ registerHandler("remove_precedent", async (params) => {
 
 registerHandler("update_precedent", async (params) => {
   const id = params.id as string;
+  const noPrecedent = () => new RelaiError("invalid_params", `No precedent with id "${id}" — nothing was changed.`);
+  const before = readMemory().find((e) => e.id === id);
+  if (!before) throw noPrecedent();
+  const { kind, text } = validatePrecedentInput(params.kind ?? before.kind, params.text ?? before.text);
+  const refs = params.refs !== undefined ? await resolveRefs(params.refs) : undefined;
+  // Read after the wait: another write may have changed or removed precedents meanwhile
   const entries = readMemory();
   const existing = entries.find((e) => e.id === id);
-  if (!existing) throw new RelaiError("invalid_params", `No precedent with id "${id}" — nothing was changed.`);
-  const { kind, text } = validatePrecedentInput(params.kind ?? existing.kind, params.text ?? existing.text);
-  const updated: PrecedentEntry = {
-    ...existing,
-    kind,
-    text,
-    refs: params.refs !== undefined ? await resolveRefs(params.refs) : existing.refs,
-  };
+  if (!existing) throw noPrecedent();
+  const updated: PrecedentEntry = { ...existing, kind, text, refs: params.refs !== undefined ? refs : existing.refs };
   const next = entries.map((e) => (e.id === id ? updated : e));
   assertUpdateCapacity(entries, next);
   writeMemory(next);
