@@ -23,15 +23,15 @@ export function nodeBin() {
 
 /**
  * A restartable server. port: the relay port (omitted = 9055). stateDir: FIGMA_RELAI_STATE_DIR.
- * onLog(text): every stderr chunk.
+ * onLog(text): every stderr chunk. entry: another build's dist/index.js (default: this one).
  */
-export function makeServer({ port, stateDir, name = 'relai-smoke', env = {}, onLog = () => {} }) {
+export function makeServer({ port, stateDir, name = 'relai-smoke', env = {}, onLog = () => {}, entry = `${REPO}/packages/mcp-server/dist/index.js` }) {
   const lines = []; // [{ts, text}]
   const server = { client: null, pid: null, transport: null, lines };
   server.start = async () => {
     const transport = new StdioClientTransport({
       command: nodeBin(),
-      args: [`${REPO}/packages/mcp-server/dist/index.js`, ...(port ? [`--port=${port}`] : [])],
+      args: [entry, ...(port ? [`--port=${port}`] : [])],
       env: { ...process.env, FIGMA_RELAI_STATE_DIR: stateDir, ...env },
       stderr: 'pipe',
     });
