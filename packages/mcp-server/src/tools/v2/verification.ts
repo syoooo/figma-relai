@@ -109,18 +109,23 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
         // Rule 1: Token coverage — deep plugin-side walk when available; the
         // legacy shallow calculation reported 100% on component sets whose
         // variants were unbound (their own root has no paints to inspect).
-        let coverage: number;
+        // Nothing to cover is not full coverage: with no paints in scope the
+        // rule is listed as not checked instead of passing 0 of 0.
+        let coverage: number | null;
         let coverageDetail = "";
+        const notChecked: Array<{ rule: string; reason: string }> = [];
         try {
           const audit = await sendCommand("audit_colors", { nodeId: targetId }, 60000) as any;
           if (typeof audit?.totalProperties !== "number") throw new Error("no audit");
-          coverage = audit.totalProperties > 0 ? audit.boundCount / audit.totalProperties : 1;
+          coverage = audit.totalProperties > 0 ? audit.boundCount / audit.totalProperties : null;
           coverageDetail = ` (${audit.boundCount}/${audit.totalProperties} paint props across ${audit.scanned} nodes${audit.hiddenCount ? `, ${audit.hiddenCount} hidden unbound` : ""})`;
         } catch {
           coverage = calculateTokenCoverage(nodeInfo, bv) ?? 1;
           coverageDetail = " (shallow — old plugin build)";
         }
-        results.push({
+        if (coverage === null) {
+          notChecked.push({ rule: "token_coverage", reason: "no fills or strokes in scope" });
+        } else results.push({
           rule: "token_coverage",
           passed: coverage >= 0.8,
           severity: coverage >= 0.5 ? "warning" : "error",
@@ -382,10 +387,13 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
           passed,
           failed,
           results,
+          ...(notChecked.length ? { notChecked } : {}),
         };
 
         return standardResult({
-          summary: `Design validation: ${passed}/${results.length} rules passed, ${failed} failed`,
+          summary:
+            `Design validation: ${passed}/${results.length} rules passed, ${failed} failed` +
+            (notChecked.length ? `; not checked: ${notChecked.map((n) => `${n.rule} (${n.reason})`).join(", ")}` : ""),
           data,
           recommended_next: failed > 0
             ? results.filter(r => !r.passed && r.fix).map(r => r.fix!).slice(0, 3)

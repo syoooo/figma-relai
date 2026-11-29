@@ -206,4 +206,6 @@ export interface ValidateDesignRulesData {
   passed: number;
   failed: number;
   results: DesignRuleResult[];
+  // Rules with nothing in scope to check: not passed, just not run
+  notChecked?: Array<{ rule: string; reason: string }>;
 }
