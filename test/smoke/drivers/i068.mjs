@@ -1,6 +1,6 @@
 // 68 (0.8.0). Stop in a batch and at an approval card: a 30-command batch stopped midway
 // has applied items, skipped ones cancelled / not_applied, and the call is marked
-// partial (its receipt says so; the checklist calls this the top level); at
+// partial (the [relai] line and the _meta receipt); at
 // the card Deny is denied_by_designer and Stop is cancelled, both not_applied with the
 // canvas unchanged. Leaving the card 120 s is i068t (full tier).
 import { answerCard, setDial, stop, waitForCard } from '../lib/designer.mjs';
