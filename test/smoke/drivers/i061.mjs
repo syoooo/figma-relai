@@ -20,12 +20,15 @@ export default async function (ctx) {
   ctx.check('the node carries no relai.checkpoint plugin data', out && out.checkpoint === '' && !out.keys.some((k) => /checkpoint/.test(k)), pd.text.slice(0, 200));
 
   await ctx.restartServer();
-  let again;
+  // the plugin finds the new server on its own; wait for it so the cleanup below lands
+  let back;
   for (let i = 0; i < 10; i++) {
-    again = await ctx.call('diff_nodes', { nodeIdA: id, checkpoint: 'compare' }, { note: 'compare after a server restart' });
-    if (again.code !== 'plugin_absent') break;
+    back = await ctx.call('get_document_overview', {}, { note: 'plugin back on the new server' });
+    if (!back.isError) break;
     await ctx.sleep(2000);
   }
+  ctx.check('the plugin is back on the restarted server', !back.isError, back.code);
+  const again = await ctx.call('diff_nodes', { nodeIdA: id, checkpoint: 'compare' }, { note: 'compare after a server restart' });
   ctx.check('after a restart: no checkpoint in this server session', /no checkpoint/i.test(again.text) && /server session/.test(again.text), { code: again.code, text: again.text.slice(0, 300) });
   await ctx.call('edit_structure', { operation: 'delete', nodeIds: [id] }, { note: 'cleanup' });
 }
