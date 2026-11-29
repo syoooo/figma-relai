@@ -39,6 +39,13 @@ If your change touches plugin handlers, the transport, or pairing, also run the 
 - Never wrap the `figma` global in a Proxy (its methods are non-configurable; the sandbox throws `proxy: inconsistent get`), and don't build synchronous logic on `nodechange` timing — delivery is async with no upper bound.
 - Match the existing code style; comments in English.
 
+## Dependencies
+
+The MCP server bundles every runtime dependency (`packages/mcp-server/tsup.config.ts`), so the lockfile decides what users run and a published package loads nothing else at start; the build fails if `dist/` still imports a package it did not bundle, and writes the bundled packages' licences to `dist/THIRD_PARTY_LICENSES.txt`.
+
+- `bunfig.toml` keeps `bun install` from taking a version published less than 7 days ago.
+- Update dependencies about once a week. For a security advisory, check whether the package is in `THIRD_PARTY_LICENSES.txt` and whether the server reaches the affected code; if both, release a patch within 7 days.
+
 ## Reporting issues
 
 Include: what tool was called, the exact error message returned to the AI, and (if possible) the node type/structure it was called on. The plugin's activity feed shows the failing command and timing.

@@ -1,0 +1,5 @@
+[install]
+# Seven days. The server bundles its dependencies, so what this lock resolves is
+# what every user runs: a version published in the last week (the window in
+# which poisoned releases have been caught and pulled) is not taken.
+minimumReleaseAge = 604800
