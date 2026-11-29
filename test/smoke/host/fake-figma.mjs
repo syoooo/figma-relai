@@ -271,7 +271,9 @@ function addScene(file, node, type, init) {
   for (const [k, v] of Object.entries(props)) {
     let val = Array.isArray(v) ? Object.freeze(clone(v)) : v;
     Object.defineProperty(node, k, {
-      get: () => val,
+      // Figma lists a paint's variable binding on the node too: boundVariables.fills and
+      // .strokes hold one alias per bound paint
+      get: k === 'boundVariables' ? () => withPaintBindings(node, val) : () => val,
       set: (nv) => {
         if (k === 'layoutWrap' && nv === 'WRAP' && node.layoutMode !== 'HORIZONTAL') throw new Error('layoutWrap WRAP needs layoutMode HORIZONTAL');
         val = Array.isArray(nv) ? Object.freeze(clone(nv)) : nv;
@@ -341,6 +343,16 @@ function addScene(file, node, type, init) {
     node.setProperties = () => {};
     node.detachInstance = () => node;
   }
+}
+
+function withPaintBindings(node, own) {
+  const { fills: _f, strokes: _s, ...out } = own;
+  for (const key of ['fills', 'strokes']) {
+    const paints = node[key];
+    const aliases = Array.isArray(paints) ? paints.map((p) => p?.boundVariables?.color).filter(Boolean) : [];
+    if (aliases.length) out[key] = aliases;
+  }
+  return out;
 }
 
 function absX(n) {
@@ -645,6 +657,19 @@ export function createFigma(file, machine, hooks) {
     createFrame: () => created(makeNode(file, 'FRAME')),
     createComponent: () => created(makeNode(file, 'COMPONENT')),
     createSection: () => created(makeNode(file, 'SECTION')),
+    combineAsVariants(components, parent) {
+      if (!components.length || components.some((c) => c.type !== 'COMPONENT')) throw new Error('in combineAsVariants: Expected every node to be a component');
+      const set = makeNode(file, 'COMPONENT_SET');
+      // A new set is drawn with its own dashed outline and corner radius (the chrome the
+      // server leaves out of token coverage, semantic/normalize.ts)
+      set.cornerRadius = 5;
+      set.strokes = [solid({ r: 151 / 255, g: 71 / 255, b: 1 })];
+      set.dashPattern = [10, 5];
+      (parent ?? file.currentPage)._append(set);
+      for (const c of components) set._append(c);
+      file.emit('documentchange', { type: 'CREATE', id: set.id });
+      return set;
+    },
     createText: () => created(makeNode(file, 'TEXT', { width: 0, height: 14 })),
     createSlice: () => created(makeNode(file, 'SLICE')),
     createNodeFromSvg: () => created(makeNode(file, 'FRAME', { name: 'svg' })),
