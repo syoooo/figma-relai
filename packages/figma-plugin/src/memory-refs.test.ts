@@ -7,6 +7,8 @@ import type { PrecedentEntry } from "./memory-core.js";
 // data, variable and node lookups, pages and the panel channel.
 const shared = new Map<string, string>();
 const variables = new Map([["VariableID:1:23", { id: "VariableID:1:23", name: "Badge/border" }]]);
+// Deleted: still found by id, gone from the file's local list
+const deleted = new Map([["VariableID:4:4", { id: "VariableID:4:4", name: "Old/border" }]]);
 const nodes = new Map([["5:6", { id: "5:6", name: "Card" }]]);
 
 beforeEach(() => {
@@ -21,8 +23,9 @@ beforeEach(() => {
     variables: {
       getVariableByIdAsync: async (id: string) => {
         if (!id.startsWith("VariableID:")) throw new Error(`Invalid variable id: ${id}`);
-        return variables.get(id) ?? null;
+        return variables.get(id) ?? deleted.get(id) ?? null;
       },
+      getLocalVariablesAsync: async () => [...variables.values()],
     },
     getNodeByIdAsync: async (id: string) => nodes.get(id) ?? null,
     ui: { postMessage: () => {} },
@@ -55,6 +58,13 @@ describe("precedent token refs", () => {
   test("a token ref that names no variable is refused and nothing is saved", async () => {
     await expect(record({ tokens: ["VariableID:1:23", "9:9", "VariableID:8:8"] })).rejects.toThrow(
       'No variable found for token ref "9:9" (as VariableID:9:9), "VariableID:8:8" — nothing was saved.'
+    );
+    expect(readMemory()).toEqual([]);
+  });
+
+  test("a token ref to a deleted variable is refused like a missing one", async () => {
+    await expect(record({ tokens: ["VariableID:4:4"] })).rejects.toThrow(
+      'No variable found for token ref "VariableID:4:4" (deleted from this file) — nothing was saved.'
     );
     expect(readMemory()).toEqual([]);
   });

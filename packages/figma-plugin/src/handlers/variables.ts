@@ -1,5 +1,6 @@
 import { registerHandler } from "../dispatcher.js";
 import { getNodeById } from "../utils/node-helpers.js";
+import { deletedVariableMessage, isDeletedVariable, requireLiveVariable } from "../utils/variables.js";
 
 registerHandler("get_variable_collections", async () => {
   const collections = await figma.variables.getLocalVariableCollectionsAsync();
@@ -114,6 +115,9 @@ registerHandler("create_variable", async (params) => {
       if (raw && typeof raw === "object" && "aliasOf" in (raw as Record<string, unknown>)) {
         const ref = String((raw as Record<string, unknown>).aliasOf);
         let target = await figma.variables.getVariableByIdAsync(ref).catch(() => null);
+        if (target && (await isDeletedVariable(target))) {
+          throw new Error(deletedVariableMessage(target, "Alias target"));
+        }
         if (!target) {
           const all = await figma.variables.getLocalVariablesAsync();
           target = all.find((v) => v.name === ref) ?? null;
@@ -137,8 +141,7 @@ registerHandler("create_variable", async (params) => {
 });
 
 registerHandler("update_variable", async (params) => {
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
   if (params.modeId !== undefined && params.value !== undefined) {
     variable.setValueForMode(params.modeId as string, params.value as any);
   }
@@ -178,39 +181,33 @@ registerHandler("rename_mode", async (params) => {
 });
 
 registerHandler("set_variable_scopes", async (params) => {
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
   variable.scopes = params.scopes as VariableScope[];
   return { id: variable.id, name: variable.name, scopes: variable.scopes };
 });
 
 registerHandler("set_variable_code_syntax", async (params) => {
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
   variable.setVariableCodeSyntax(params.platform as CodeSyntaxPlatform, params.value as string);
   return { id: variable.id, name: variable.name, codeSyntax: variable.codeSyntax };
 });
 
 registerHandler("remove_variable_code_syntax", async (params) => {
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
   variable.removeVariableCodeSyntax(params.platform as CodeSyntaxPlatform);
   return { id: variable.id, name: variable.name, codeSyntax: variable.codeSyntax };
 });
 
 registerHandler("create_variable_alias", async (params) => {
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
-  const targetVariable = await figma.variables.getVariableByIdAsync(params.targetVariableId as string);
-  if (!targetVariable) throw new Error(`Target variable not found: ${params.targetVariableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
+  const targetVariable = await requireLiveVariable(params.targetVariableId as string, "Target variable");
   const alias = figma.variables.createVariableAlias(targetVariable);
   variable.setValueForMode(params.modeId as string, alias);
   return { id: variable.id, name: variable.name, aliasOf: targetVariable.name };
 });
 
 registerHandler("delete_variable", async (params) => {
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
   const name = variable.name;
   variable.remove();
   return { success: true, name };
@@ -227,8 +224,7 @@ registerHandler("delete_variable_collection", async (params) => {
 registerHandler("bind_variable", async (params) => {
   const node = await getNodeById(params.nodeId as string);
   if (!node) throw new Error(`Node not found: ${params.nodeId}`);
-  const variable = await figma.variables.getVariableByIdAsync(params.variableId as string);
-  if (!variable) throw new Error(`Variable not found: ${params.variableId}`);
+  const variable = await requireLiveVariable(params.variableId as string);
 
   const field = params.property as string;
   const sceneNode = node as SceneNode;

@@ -6,6 +6,7 @@
 import type { MemoryOpResultMessage } from "@figma-relai/shared";
 import { registerHandler } from "../dispatcher.js";
 import { failureField } from "../panel-failure.js";
+import { isDeletedVariable } from "../utils/variables.js";
 import { collectNodeRefs, isWriteCommand } from "../write-guard.js";
 import {
   attachPreflight,
@@ -82,7 +83,8 @@ async function resolveRefs(refs: unknown): Promise<PrecedentRefs | undefined> {
       // to be saved silently; fix the first, refuse the second.
       const id = /^\d+:\d+$/.test(raw) ? `VariableID:${raw}` : raw;
       const v = await figma.variables.getVariableByIdAsync(id).catch(() => null);
-      if (v) resolved.push({ id, name: v.name });
+      if (v && (await isDeletedVariable(v))) missing.push(`"${raw}" (deleted from this file)`);
+      else if (v) resolved.push({ id, name: v.name });
       else missing.push(id === raw ? `"${raw}"` : `"${raw}" (as ${id})`);
     }
     if (missing.length) {
