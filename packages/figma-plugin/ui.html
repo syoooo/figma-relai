@@ -3302,6 +3302,19 @@
       if (ok && wasCancelling) feedNote(e, t('cancel_too_late'));
     }
 
+    // A batch whose items all changed nothing, at least one of them turned away
+    // by a wall, was refused as a whole: its row is that refusal, not a tick.
+    function batchRefusal(result) {
+      if (!Array.isArray(result) || result.length === 0) return null;
+      var wall = null;
+      for (var i = 0; i < result.length; i++) {
+        var item = result[i] || {};
+        if (item.outcome !== 'not_applied') return null;
+        if (!wall && (item.code === 'guard_blocked' || item.code === 'scope_locked' || item.code === 'designer_only')) wall = item;
+      }
+      return wall ? { error: wall.error, code: wall.code } : null;
+    }
+
     var ICON_LAW = '<svg viewBox="0 0 256 256" width="10" height="10" fill="currentColor" aria-hidden="true"><path d="M116,152V48a12,12,0,0,1,24,0V152a12,12,0,0,1-24,0Zm12,36a16,16,0,1,0,16,16A16,16,0,0,0,128,188Z"/></svg>';
 
     function pageList(pages) {
@@ -3878,7 +3891,9 @@
       }
 
       if (msg.type === 'command-result') {
-        feedSettle(msg.id, true);
+        var refusedBy = batchRefusal(msg.result);
+        if (refusedBy) feedSettle(msg.id, false, refusedBy.error, refusedBy.code);
+        else feedSettle(msg.id, true);
         feedBreach(msg.id, msg.violations);
         relayAnswer(msg.id, { id: msg.id, result: msg.result, events: msg.events, meta: msg.meta });
       }

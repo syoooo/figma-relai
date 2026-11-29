@@ -184,7 +184,7 @@ Run these on a scratch file with at least one page fenced off in the panel, code
 
 ### Walls against the agent in this session
 
-80. **Designer-only**: `batch_execute` with `set_guards {pages: []}` on a file with a guard → refused with `designer_only`, vermilion in the feed, the guard still on.
+80. **Designer-only**: `batch_execute` with `set_guards {pages: []}` on a file with a guard → the item is refused with `designer_only`; the batch's feed row is vermilion and says why, not a tick; the guard is still on.
 81. **Wrapped commands ask**: at RISK, `batch_execute [delete_variable]` shows the card (tag `ghost-risk`); at BULK, `batch_execute [execute_code]` shows the card with "contains execute_code". A batch nested four levels deep is refused with `invalid_params`.
 82. **Bulk set_text is checked item by item**: with a non-fenced current page, a multi-node `set_text` whose items include a text node on a fenced page → `guard_blocked`, and nothing was written.
 83. **Settings tamper**: a script writes `relai.settings` (dial OPEN, code on, lock off) → the next write still obeys the panel's dial and lock; the result carries `law_restored`; reload the plugin → the panel shows the designer's values. With code execution off in the panel, a script that set `allowCodeExec: true` in storage does not make the next `execute_figma` run.

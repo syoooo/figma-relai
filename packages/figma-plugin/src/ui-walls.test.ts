@@ -225,6 +225,35 @@ describe("a script that crossed a wall", () => {
     const rows = { a: feedRow("set_guards") };
     feed(rows).feedSettle("a", false, "Designer-only: …", "designer_only");
     expect(rows.a.el.classList.contains("law")).toBe(true);
+  });});
+
+describe("a batch the walls turned away", () => {
+  const refusal = lift<(result: unknown) => { error: string; code: string } | null>(["batchRefusal"], "", "batchRefusal", {});
+  const refused = { success: false, outcome: "not_applied", code: "designer_only", error: "Designer-only: set_guards" };
+
+  test("a batch whose only item was refused settles vermilion with the refusal, not a tick", () => {
+    const rows = { a: feedRow("batch_execute") };
+    const why = refusal([refused]);
+    expect(why).toEqual({ error: "Designer-only: set_guards", code: "designer_only" });
+    feed(rows).feedSettle("a", false, why!.error, why!.code);
+    expect(rows.a.el.classList.contains("law")).toBe(true);
+    expect(rows.a.el.querySelector(".st")!.className).toBe("st shu");
+    expect(rows.a.el.texts.join(" ")).toContain("Designer-only");
+  });
+
+  test("items skipped after the refusal still leave the batch refused", () => {
+    expect(refusal([refused, { success: false, outcome: "not_applied", code: "cancelled" }])?.code).toBe("designer_only");
+  });
+
+  test("a batch that changed something, or failed for another reason, is not a refusal", () => {
+    expect(refusal([refused, { success: true, outcome: "applied" }])).toBeNull();
+    expect(refusal([{ success: false, outcome: "not_applied", code: "node_not_found", error: "Node not found" }])).toBeNull();
+    expect(refusal([{ success: false, outcome: "unknown", code: "handler_error" }])).toBeNull();
+    expect(refusal({ ok: true })).toBeNull();
+  });
+
+  test("the panel settles a command result through it", () => {
+    expect(script).toMatch(/var refusedBy = batchRefusal\(msg\.result\);/);
   });
 });
 
