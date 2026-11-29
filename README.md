@@ -88,21 +88,23 @@ You need [Figma Desktop](https://www.figma.com/downloads/), [Node.js](https://no
 **2. Register the server** with your AI client:
 
 ```bash
-claude mcp add Relai -- npx -y figma-relai      # Claude Code
-codex mcp add Relai -- npx -y figma-relai       # Codex CLI
+claude mcp add Relai -- npx -y figma-relai@0.8.3      # Claude Code
+codex mcp add Relai -- npx -y figma-relai@0.8.3       # Codex CLI
 ```
+
+The version is pinned, so your client starts the release you chose rather than whatever was published last. To upgrade, read the [changelog](CHANGELOG.md) and change the version.
 
 For Cursor, add this to `.cursor/mcp.json`:
 
 ```json
-{ "mcpServers": { "Relai": { "command": "npx", "args": ["-y", "figma-relai"] } } }
+{ "mcpServers": { "Relai": { "command": "npx", "args": ["-y", "figma-relai@0.8.3"] } } }
 ```
 
 Or hand the setup to your agent — paste this:
 
 ```text
 Set up Relai: register the MCP server for this client (the command is
-`npx -y figma-relai`, e.g. `claude mcp add Relai -- npx -y figma-relai`),
+`npx -y figma-relai@0.8.3`, e.g. `claude mcp add Relai -- npx -y figma-relai@0.8.3`),
 then walk me through importing the Figma plugin from
 https://github.com/syoooo/figma-relai/releases/latest — I'll do the Figma clicks.
 ```
@@ -189,7 +191,7 @@ npx figma-relai logout   # removes it
 The token never arrives as a command argument — argv lands in shell history and in every `ps` on the machine — so `login` takes it from a hidden prompt, or from a pipe (`pbpaste | npx figma-relai login`). Setting `FIGMA_TOKEN` in the MCP config still works and still wins, which keeps a per-project override possible:
 
 ```json
-{ "mcpServers": { "Relai": { "command": "npx", "args": ["-y", "figma-relai"],
+{ "mcpServers": { "Relai": { "command": "npx", "args": ["-y", "figma-relai@0.8.3"],
   "env": { "FIGMA_TOKEN": "figd_..." } } } }
 ```
 

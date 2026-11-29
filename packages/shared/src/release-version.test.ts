@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// A release writes its version in ten places. Missing one ships a panel or a
+// A release writes its version in ten places, and the README pins it. Missing one ships a panel or a
 // site that names the previous release, so the other nine are read here and
 // held to the root package.json.
 const root = join(import.meta.dir, "..", "..", "..");
@@ -30,5 +30,12 @@ describe("release version", () => {
   test("the other nine places name the root package.json's version", () => {
     expect(places).toHaveLength(9);
     expect(Object.fromEntries(places)).toEqual(Object.fromEntries(places.map(([path]) => [path, version])));
+  });
+
+  // The README's install commands pin the release, so each one names this one
+  test("every version the README pins is this one", () => {
+    const pinned = [...read("README.md").matchAll(/figma-relai@([^\s"`'),]+)/g)].map((m) => m[1]);
+    expect(pinned.length).toBeGreaterThanOrEqual(5);
+    expect(pinned.filter((v) => v !== version && v !== "latest")).toEqual([]);
   });
 });

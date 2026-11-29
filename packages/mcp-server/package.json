@@ -1,6 +1,6 @@
 {
   "name": "figma-relai",
-  "version": "0.8.2",
+  "version": "0.8.3",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
@@ -12,7 +12,7 @@
     "release": "node -e \"const f=require('fs');f.copyFileSync('../../README.md','README.md');f.copyFileSync('../../LICENSE','LICENSE')\" && npm publish",
     "prepack": "node -e \"const f=require('fs');f.copyFileSync('../../README.md','README.md');f.copyFileSync('../../LICENSE','LICENSE')\"",
     "postpack": "node -e \"const f=require('fs');f.rmSync('README.md',{force:true});f.rmSync('LICENSE',{force:true})\"",
-    "prepublishOnly": "node -e \"const f=require('fs');if(!f.existsSync('README.md')){console.error('\\n[figma-relai] Use: npm run release -- --otp=...  (bare npm publish misses the README metadata)\\n');process.exit(1)}\""
+    "prepublishOnly": "node scripts/check-release.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.13.1",
