@@ -356,12 +356,14 @@ registerHandler("update_precedent", async (params) => {
   const noPrecedent = () => new RelaiError("invalid_params", `No precedent with id "${id}" — nothing was changed.`);
   const before = readMemory().find((e) => e.id === id);
   if (!before) throw noPrecedent();
-  const { kind, text } = validatePrecedentInput(params.kind ?? before.kind, params.text ?? before.text);
+  validatePrecedentInput(params.kind ?? before.kind, params.text ?? before.text);
   const refs = params.refs !== undefined ? await resolveRefs(params.refs) : undefined;
-  // Read after the wait: another write may have changed or removed precedents meanwhile
+  // Read after the wait: another write may have changed or removed precedents
+  // meanwhile, so the fields this update leaves alone come from what is there now
   const entries = readMemory();
   const existing = entries.find((e) => e.id === id);
   if (!existing) throw noPrecedent();
+  const { kind, text } = validatePrecedentInput(params.kind ?? existing.kind, params.text ?? existing.text);
   const updated: PrecedentEntry = { ...existing, kind, text, refs: params.refs !== undefined ? refs : existing.refs };
   const next = entries.map((e) => (e.id === id ? updated : e));
   assertUpdateCapacity(entries, next);

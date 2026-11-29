@@ -257,6 +257,18 @@ describe("precedent writes that overlap", () => {
     expect(readMemory()).toHaveLength(2);
   });
 
+  test("an update of the refs and an update of the text to one precedent sent at once both stay", async () => {
+    await record({});
+    const [id] = readMemory().map((e) => e.id);
+    await Promise.all([
+      dispatch("update_precedent", { id, refs: { nodes: ["5:6"] } }),
+      dispatch("update_precedent", { id, text: "now on the card" }),
+    ]);
+    const [entry] = readMemory();
+    expect(entry.text).toBe("now on the card");
+    expect(entry.refs?.nodes?.[0]?.id).toBe("5:6");
+  });
+
   test("an update whose precedent was removed while its refs resolved changes nothing", async () => {
     await record({});
     const [id] = readMemory().map((e) => e.id);
