@@ -11,6 +11,7 @@
 // Needs Bun (Bun.WebView drives the panel in Chrome or Chromium; BUN_CHROME_PATH picks
 // one) and Node for the server (RELAI_SMOKE_NODE picks one). Build first: bun run build.
 // Exit 1 when an item fails or errors; items that still need a person do not fail it.
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import net from 'node:net';
 import os from 'node:os';
@@ -38,6 +39,10 @@ if (!process.versions.bun) {
   console.error('run.mjs drives the panel with Bun.WebView: run it with bun');
   process.exit(2);
 }
+// Nobody touches the Mac during a run, so it may sleep mid-item; on wake every timer
+// fires at once and an item fails on minutes it never ran. caffeinate ends with this
+// process; -s also holds a wake that the system started on its own.
+if (process.platform === 'darwin') spawn('caffeinate', ['-i', '-s', '-w', String(process.pid)], { stdio: 'ignore' }).unref();
 for (const f of ['packages/figma-plugin/code.js', 'packages/mcp-server/dist/index.js']) {
   if (!fs.existsSync(path.join(REPO, f))) {
     console.error(`${f} is missing: run bun run build first`);
