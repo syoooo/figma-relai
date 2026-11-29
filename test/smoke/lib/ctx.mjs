@@ -101,6 +101,7 @@ export function makeCtx({ id, outDir, mode, server, target, host, ask, fixtures,
         res = { thrown: String(e?.message ?? e) };
       }
       const r = norm(res, Date.now() - t0);
+      Object.defineProperty(r, 'raw', { value: res }); // images and anything else norm() drops
       rec.calls.push({ note: opt.note, tool, args: full, at: new Date(t0).toISOString(), ms: r.ms, res });
       save();
       return r;
