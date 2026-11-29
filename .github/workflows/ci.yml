@@ -21,6 +21,11 @@ jobs:
       - name: Build all packages
         run: bun run build
 
+      # The server bundles what it runs (the build fails on an import it did not
+      # bundle); a dependency in its package.json would still be installed by npx
+      - name: The published server declares no dependencies
+        run: node -e "const d=require('./packages/mcp-server/package.json').dependencies||{};if(Object.keys(d).length){console.error('packages/mcp-server declares dependencies:',Object.keys(d).join(', '));process.exit(1)}"
+
       - name: Typecheck
         run: bun run typecheck
 
