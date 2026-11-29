@@ -7,7 +7,7 @@
     "figma-relai": "dist/index.js"
   },
   "scripts": {
-    "build": "bun run scripts/inject-pitfalls.ts && tsup && node dist/index.js manifest > ../../docs/manifest.json",
+    "build": "bun run scripts/inject-pitfalls.ts && tsup && bun run scripts/third-party.ts && node dist/index.js manifest > ../../docs/manifest.json",
     "dev": "tsup --watch",
     "release": "node -e \"const f=require('fs');f.copyFileSync('../../README.md','README.md');f.copyFileSync('../../LICENSE','LICENSE')\" && npm publish",
     "prepack": "node -e \"const f=require('fs');f.copyFileSync('../../README.md','README.md');f.copyFileSync('../../LICENSE','LICENSE')\"",
