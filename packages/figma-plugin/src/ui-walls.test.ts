@@ -822,8 +822,12 @@ describe("labels the panel words", () => {
   test("the connection chips and the tool list's groups are worded by the dictionary", () => {
     expect(body).toContain('<span data-i18n="relay_chip">RELAY</span>');
     expect(body).toContain('<span data-i18n="agent_chip">AGENT</span>');
-    expect([I18N.ja.relay_chip, I18N.ja.agent_chip]).toEqual(["リレー", "AI"]);
-    expect([I18N.zh.relay_chip, I18N.zh.agent_chip]).toEqual(["中继", "AI"]);
+    expect([I18N.ja.relay_chip, I18N.ja.agent_chip]).toEqual(["サーバー", "AI"]);
+    expect([I18N.zh.relay_chip, I18N.zh.agent_chip]).toEqual(["服务器", "AI"]);
+    // The Japanese and Chinese panels call the relay the MCP server: リレー and Relay read like the product's name
+    for (const lang of ["ja", "zh"]) {
+      expect(Object.entries(I18N[lang]).filter(([, v]) => /relay|リレー|中继/i.test(v))).toEqual([]);
+    }
     // The build writes the groups from the server's catalog; each names its key
     const tools = body.slice(body.indexOf("<!-- TOOLS:START -->"), body.indexOf("<!-- TOOLS:END -->"));
     const groups = [...tools.matchAll(/<summary>(.*?)<\/summary>/g)].map((m) => m[1]);
