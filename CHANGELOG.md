@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.8.3
+
+One panel per file, scores that leave out what they could not measure, and a server that brings everything it runs.
+
+### Breaking changes
+
+- **A file's commands go to one panel.** With the plugin open twice on the same file, the relay sent every command to both, so each write ran twice. A room now keeps one plugin: the panel opened last, or connected by hand last, takes it over, and the other leaves the room, says another panel is connected, and stops redialing until Connect is pressed. After a relay restart the room stays with that panel, whatever order the panels dial back in. A 0.8.2 or older panel that joins takes over as before.
+- **Health and readiness scores are version 3.** A health category, or the readiness score's tokenized paint, with nothing in scope or fewer than 5 things to measure is listed under `notScored` with the reason and left out of the score instead of getting full marks; with nothing scored, health has no score and no grade. Readiness now gives 10 of its 100 points to the share of variables with a WEB code syntax (semantic names drop from 25 to 15). Both scores carry `scoringVersion`; compare two runs only when it matches.
+- **Token borrowing is judged by collection.** `analyze_design aspect:token_debt` and the `token_borrowing` rule counted an alias into another collection as a borrow when its group was used by fewer than three groups, so semantic tokens pointing at their own primitives were reported. An alias into a collection that never aliases back is now a layer, counted in `layerAliases` and not listed; within a collection, and between two collections that alias each other, borrows are judged as before.
+
+### Changes
+
+- **Deleted variables are not treated as live.** Figma still returns a deleted variable by id. The commands that update, bind or alias a variable, and precedent token refs, now check the id against the file's local variables (a library variable stays allowed) and say it was deleted.
+- **Missing WEB code syntax is reported.** Besides the readiness points, `validate_design_rules` adds `token_code_syntax` for bound tokens that have none, and points to `manage_variables action:set_code_syntax`.
+- **A precedent says when its node has changed since it was recorded.** Recording a precedent keeps a short hash of each referenced node's key properties (position aside); a write to a node that no longer matches surfaces the precedent with `nodeChangedSinceRecorded`.
+- **A script that threw says whether the file changed.** `execute_figma` reported every script error as `unknown`, read the canvas first. When nothing in the script could write and its run left no trace, the error is now `not_applied` with `fix_input` and says the file did not change. The check reads the source and leans to "may write"; anything else stays `unknown`. The tool's description also names the async APIs dynamic-page mode needs (`getNodeByIdAsync`, `getMainComponentAsync`, the `set*StyleIdAsync` setters, `page.loadAsync`).
+- **Reading a no-go page is not a breach.** A script with nothing in it that could write may return the id of a node it found on a no-go page; that is no longer reported as `script_breach`.
+- **A batch the walls refused shows as refused in the feed.** Its row was ticked when every item had been turned away; it now settles vermilion with the refusal's message.
+- **Designer events survive a composed read.** A tool that builds its result from several plugin commands, such as `get_document_overview`, dropped the designer events they carried, and `get_events` no longer had them. They now come in a text block of their own.
+- **Smaller fixes to what results say.** A refused precedent (a token ref that names no variable, empty text, an unknown kind, an id with no precedent) is `not_applied` with `invalid_params` instead of `unknown`. `validate_design_rules` lists `token_coverage` under `notChecked` for a node with no paints instead of passing 0 of 0. `token_debt` returns `instancesSkipped` and says it when the property scan skipped instances of a broken component set. FILL on a shape whose parent has no auto-layout names the parent and its layoutMode.
+- **The Japanese and Chinese panels say MCP server, not relay.** Japanese readers say Relai as リレー, so the panels now speak of the MCP server (サーバー and 服务器 on the connection chip). The Japanese push refusal names the kit and the file that moved it, and the setup guide names all three ports, 9055 to 9057. The English refusal says "chars now".
+- **Skills.** Precedent examples carry their reason instead of a bare "never", `record_precedent` asks for it, and sample phrases are in English or the designer's language. The QA gate says not scored is not a pass.
+- **The server bundles what it runs.** `npx figma-relai` no longer resolves the SDK, ws, zod or their dependencies on your machine at start; the nine bundled packages are listed with their licences in `dist/THIRD_PARTY_LICENSES.txt`. Request ids use Node's `crypto.randomUUID`. The README pins the version in its install commands; an upgrade is choosing the next version.
+
 ## 0.8.2
 
 A plugin that goes quiet or steps away is kept and waited for, and the panel speaks the designer's language.

@@ -1,5 +1,5 @@
 
-export const VERSION = 'v0.8.2';
+export const VERSION = 'v0.8.3';
 
 export const translations = {
   en: {
