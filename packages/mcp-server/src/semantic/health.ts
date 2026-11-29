@@ -11,7 +11,7 @@ export interface HealthInputs {
   color: { tokenCoverage: number; unboundCount: number; totalProperties: number } | null;
   layout: { autoLayoutCoverage: number; issueCount: number; totalFrames: number } | null;
   components: { totalInstances: number; detachedCount: number } | null;
-  accessibility: { issueCount: number } | null;
+  accessibility: { issueCount: number; checkedNodes: number } | null;
 }
 
 export interface CategoryScore {
@@ -72,7 +72,9 @@ export function computeHealthScore(inputs: HealthInputs): HealthScore {
       note: `${detachedCount}/${totalInstances} instances look detached`,
     });
   }
-  if (inputs.accessibility) {
+  if (inputs.accessibility && inputs.accessibility.checkedNodes === 0) {
+    notScored.push({ category: "accessibility", reason: "no text or targets in scope" });
+  } else if (inputs.accessibility) {
     categories.push({
       category: "accessibility",
       score: clamp(100 - inputs.accessibility.issueCount * 8),

@@ -386,7 +386,9 @@ async function runOverallAudit(
           detachedCount: components.detachedCount ?? 0,
         }
       : null,
-    accessibility: accessibility ? { issueCount: accessibility.issueCount ?? 0 } : null,
+    accessibility: accessibility
+      ? { issueCount: accessibility.issueCount ?? 0, checkedNodes: accessibility.checkedNodes ?? 0 }
+      : null,
   };
 
   const health = computeHealthScore(inputs);
@@ -693,6 +695,7 @@ function registerAnalysisTools(server: McpServer, sendCommand: SendCommandFn): v
 
         const data: AccessibilityData = {
           issueCount: issues.length,
+          checkedNodes: countAccessibilityChecked(nodeInfo),
           issues,
         };
 
@@ -942,11 +945,23 @@ function analyzeLayoutNode(node: any, issues: LayoutIssue[], _counters: { totalF
   }
 }
 
-function checkAccessibility(node: any, parentBg: any, issues: AccessibilityIssue[], minTarget = 24) {
-  // Check target sizes for interactive elements. Containers (pages, sections)
-  // are not targets — a page named "Button" must not trip this rule.
+// Containers (pages, sections) are not targets — a page named "Button" must
+// not trip the target-size rule.
+function isTargetCandidate(node: any): boolean {
   const isContainer = node.type === "PAGE" || node.type === "SECTION" || node.type === "DOCUMENT";
-  if (!isContainer && (node.type === "INSTANCE" || node.name?.toLowerCase().includes("button"))) {
+  return !isContainer && (node.type === "INSTANCE" || node.name?.toLowerCase().includes("button"));
+}
+
+// Text layers and targets the checks look at. With none, the health score
+// leaves accessibility out instead of counting an empty scope as a pass.
+function countAccessibilityChecked(node: any): number {
+  const self = node.type === "TEXT" || isTargetCandidate(node) ? 1 : 0;
+  return self + (node.children ?? []).reduce((n: number, c: any) => n + countAccessibilityChecked(c), 0);
+}
+
+function checkAccessibility(node: any, parentBg: any, issues: AccessibilityIssue[], minTarget = 24) {
+  // Check target sizes for interactive elements
+  if (isTargetCandidate(node)) {
     const w = node.width ?? node.absoluteBoundingBox?.width ?? 0;
     const h = node.height ?? node.absoluteBoundingBox?.height ?? 0;
     if ((w > 0 && w < minTarget) || (h > 0 && h < minTarget)) {

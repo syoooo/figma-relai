@@ -7,7 +7,7 @@ describe("computeHealthScore", () => {
       color: { tokenCoverage: 1, unboundCount: 0, totalProperties: 20 },
       layout: { autoLayoutCoverage: 1, issueCount: 0, totalFrames: 6 },
       components: { totalInstances: 10, detachedCount: 0 },
-      accessibility: { issueCount: 0 },
+      accessibility: { issueCount: 0, checkedNodes: 12 },
     });
     expect(h.score).toBe(100);
     expect(h.grade).toBe("A");
@@ -19,7 +19,7 @@ describe("computeHealthScore", () => {
       color: { tokenCoverage: 0.5, unboundCount: 12, totalProperties: 24 }, // 50 * 0.30
       layout: { autoLayoutCoverage: 1, issueCount: 0, totalFrames: 6 }, // 100 * 0.25
       components: { totalInstances: 4, detachedCount: 1 }, // 75 * 0.20
-      accessibility: { issueCount: 5 }, // 60 * 0.25
+      accessibility: { issueCount: 5, checkedNodes: 12 }, // 60 * 0.25
     });
     // 15 + 25 + 15 + 15 = 70
     expect(h.score).toBe(70);
@@ -31,7 +31,7 @@ describe("computeHealthScore", () => {
       color: { tokenCoverage: 1, unboundCount: 0, totalProperties: 20 },
       layout: null,
       components: null,
-      accessibility: { issueCount: 0 },
+      accessibility: { issueCount: 0, checkedNodes: 12 },
     });
     expect(h.score).toBe(100);
     expect(h.categories.length).toBe(2);
@@ -42,7 +42,7 @@ describe("computeHealthScore", () => {
       color: null,
       layout: { autoLayoutCoverage: 0, issueCount: 50, totalFrames: 8 },
       components: null,
-      accessibility: { issueCount: 99 },
+      accessibility: { issueCount: 99, checkedNodes: 12 },
     });
     const byCat = Object.fromEntries(h.categories.map((c) => [c.category, c.score]));
     expect(byCat.layout).toBe(0);
@@ -55,7 +55,7 @@ describe("computeHealthScore", () => {
       color: { tokenCoverage: 1, unboundCount: 0, totalProperties: 0 },
       layout: { autoLayoutCoverage: 1, issueCount: 0, totalFrames: 0 },
       components: { totalInstances: 0, detachedCount: 0 },
-      accessibility: { issueCount: 5 }, // 60
+      accessibility: { issueCount: 5, checkedNodes: 12 }, // 60
     });
     expect(h.categories.map((c) => c.category)).toEqual(["accessibility"]);
     expect(h.notScored).toEqual([
@@ -64,6 +64,18 @@ describe("computeHealthScore", () => {
       { category: "components", reason: "no instances in scope" },
     ]);
     expect(h.score).toBe(60);
+  });
+
+  test("accessibility with no text or targets in scope is not scored", () => {
+    const h = computeHealthScore({
+      color: { tokenCoverage: 0.5, unboundCount: 2, totalProperties: 4 },
+      layout: null,
+      components: null,
+      accessibility: { issueCount: 0, checkedNodes: 0 },
+    });
+    expect(h.categories.map((c) => c.category)).toEqual(["color"]);
+    expect(h.notScored).toEqual([{ category: "accessibility", reason: "no text or targets in scope" }]);
+    expect(h.score).toBe(50);
   });
 
   test("with nothing scored there is no score and no grade", () => {
@@ -84,7 +96,7 @@ describe("computeHealthScore", () => {
       color: { tokenCoverage: 0.42, unboundCount: 29, totalProperties: 50 },
       layout: { autoLayoutCoverage: 0.7, issueCount: 4, totalFrames: 10 },
       components: { totalInstances: 9, detachedCount: 2 },
-      accessibility: { issueCount: 3 },
+      accessibility: { issueCount: 3, checkedNodes: 12 },
     });
     expect({ version: h.scoringVersion, score: h.score, grade: h.grade }).toEqual({
       version: HEALTH_SCORING_VERSION,

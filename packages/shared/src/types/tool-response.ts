@@ -161,6 +161,8 @@ export interface AccessibilityIssue {
 
 export interface AccessibilityData {
   issueCount: number;
+  // Text layers and targets the checks looked at
+  checkedNodes: number;
   issues: AccessibilityIssue[];
 }
 
