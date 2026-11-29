@@ -28,6 +28,7 @@ export class FakeFile {
     this.variables = new Map();
     this.collections = new Map();
     this.removedVariables = new Map();
+    this.styles = new Map();
     this.listeners = new Set(); // plugin instances' event sinks
     this.loadedFonts = new Set();
     this.missingFonts = new Set();
@@ -487,6 +488,30 @@ function makeVariable(file, name, collection, resolvedType) {
   return v;
 }
 
+// ── styles ─────────────────────────────────────────────────────────────
+
+// A style is a host object like a node, with plugin data, but it has no parent
+function makePaintStyle(file) {
+  const data = new Map();
+  const id = `S:fake-${file.id()},`;
+  const s = {
+    id,
+    type: 'PAINT',
+    name: '',
+    key: `fake-${id}`,
+    description: '',
+    remote: false,
+    paints: [],
+    boundVariables: {},
+    getPluginData: (k) => data.get(k) ?? '',
+    setPluginData: (k, v) => (v === '' ? data.delete(k) : data.set(k, String(v))),
+    getPluginDataKeys: () => [...data.keys()],
+    remove: () => file.styles.delete(id),
+  };
+  file.styles.set(id, s);
+  return s;
+}
+
 // ── the global ─────────────────────────────────────────────────────────
 
 /**
@@ -648,11 +673,12 @@ export function createFigma(file, machine, hooks) {
     base64Encode: (bytes) => Buffer.from(bytes).toString('base64'),
     base64Decode: (s) => new Uint8Array(Buffer.from(s, 'base64')),
     getSelectionColors: () => ({ paints: [], styles: [] }),
-    async getStyleByIdAsync() {
-      return null;
+    async getStyleByIdAsync(id) {
+      return file.styles.get(id) ?? null;
     },
+    createPaintStyle: () => makePaintStyle(file),
     async getLocalPaintStylesAsync() {
-      return [];
+      return [...file.styles.values()].filter((s) => s.type === 'PAINT');
     },
     async getLocalTextStylesAsync() {
       return [];
