@@ -5,9 +5,9 @@ import { getCopy } from '../../lib/translations';
 import { CopyBlock } from './CopyBlock';
 import { btnClass } from './btn';
 
-const CLAUDE = 'claude mcp add Relai -- npx -y figma-relai';
-const CODEX = 'codex mcp add Relai -- npx -y figma-relai';
-const CURSOR = `{ "mcpServers": { "Relai": { "command": "npx", "args": ["-y", "figma-relai"] } } }`;
+const CLAUDE = 'claude mcp add Relai -- npx -y figma-relai@0.8.3';
+const CODEX = 'codex mcp add Relai -- npx -y figma-relai@0.8.3';
+const CURSOR = `{ "mcpServers": { "Relai": { "command": "npx", "args": ["-y", "figma-relai@0.8.3"] } } }`;
 const DOWNLOAD_URL = 'https://github.com/syoooo/figma-relai/releases/latest';
 
 export function GetStarted() {
