@@ -100,6 +100,8 @@ beforeEach(() => {
   page.children = frames;
   page.findAll = () => frames.flatMap((f) => [f, ...(f.children ?? [])]);
   (globalThis as unknown as { figma: unknown }).figma = {
+    // Read by the page guards when another test file has registered them
+    root: { getSharedPluginData: () => "" },
     currentPage: page,
     ui: { postMessage: () => {} },
     getNodeByIdAsync: async (id: string) => nodes.get(id) ?? null,
