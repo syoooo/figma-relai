@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { dispatch } from "./dispatcher.js";
-import { attachPrecedents, preflightPrecedents, readMemory, recordGatePrecedent } from "./handlers/memory.js";
+import {
+  attachPrecedents,
+  precedentsChangedSinceRecorded,
+  preflightPrecedents,
+  readMemory,
+  recordGatePrecedent,
+} from "./handlers/memory.js";
 import type { PrecedentEntry } from "./memory-core.js";
 
 // Just enough of the figma global to record a precedent: root shared plugin
@@ -40,7 +46,7 @@ describe("precedent token refs", () => {
     expect(readMemory()[0].refs).toEqual({
       tokens: [{ id: "VariableID:1:23", name: "Badge/border" }],
       nodes: [
-        { id: "5:6", name: "Card" },
+        { id: "5:6", name: "Card", fp: expect.stringMatching(/^[0-9a-f]{8}$/) },
         { id: "404:1", name: undefined },
       ],
       pages: [{ id: "0:1", name: "Page 1" }],
@@ -164,5 +170,43 @@ describe("precedents matched before the write", () => {
     expect(preflightPrecedents("set_properties", { nodeId: "7:7" })?.surfaced?.precedents[0].text).toBe(
       "written by a script"
     );
+  });
+});
+
+describe("a precedent's node changed since it was recorded", () => {
+  const hero = { id: "8:8", name: "Hero", type: "FRAME", width: 320, height: 200, x: 0, cornerRadius: 24, children: [] };
+  nodes.set("8:8", hero as never);
+
+  test("is flagged on the next write to that node; a move alone is not a change", async () => {
+    hero.width = 320;
+    hero.x = 0;
+    const { id } = (await record({ nodes: ["8:8"] })) as { id: string };
+
+    hero.x = 40;
+    expect(await precedentsChangedSinceRecorded("set_properties", { nodeId: "8:8" })).toEqual(new Set());
+
+    hero.width = 360;
+    const changed = await precedentsChangedSinceRecorded("set_properties", { nodeId: "8:8" });
+    expect(changed).toEqual(new Set([id]));
+    const pre = preflightPrecedents("set_properties", { nodeId: "8:8" }, changed);
+    expect(pre?.surfaced?.precedents[0]).toEqual({
+      text: "Badge border=1 is intent",
+      kind: "intent",
+      date: expect.any(String),
+      nodeChangedSinceRecorded: true,
+    });
+  });
+
+  test("a node named inside a batch is checked too", async () => {
+    hero.width = 320;
+    const { id } = (await record({ nodes: ["8:8"] })) as { id: string };
+    hero.width = 400;
+    const params = { commands: [{ command: "set_properties", params: { nodeId: "8:8" } }] };
+    expect(await precedentsChangedSinceRecorded("batch_execute", params)).toEqual(new Set([id]));
+  });
+
+  test("an approval reason carries no fingerprint, since it is saved before the approved write", async () => {
+    await recordGatePrecedent("set_properties", { nodeId: "8:8" }, true, "hero grows on purpose");
+    expect(readMemory()[0].refs?.nodes).toEqual([{ id: "8:8", name: "Hero" }]);
   });
 });

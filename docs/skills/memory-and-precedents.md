@@ -15,6 +15,8 @@ At the start of any session that will modify the file, call `manage_conventions 
 
 A precedent outranks your own judgment about what "looks wrong". If a precedent says a deviation is intent, do not "fix" it — and do not re-ask about it.
 
+A surfaced precedent marked `nodeChangedSinceRecorded` names a node whose size, paints, radius, opacity, layout, children or main component have changed since the ruling was recorded. The ruling may still hold, or the change may have been the designer moving on: tell the designer, and ask before you act on it either way.
+
 ## When to record
 
 Record a precedent (`action:record_precedent`) when the designer **rules** on something durable. The signal is adjudication language:

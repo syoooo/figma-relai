@@ -676,6 +676,7 @@ export interface PrecedentContext {
   isWrite(command: string, params: Params): boolean;
   nodeRefs(params: Params): string[]; // node ids the command references
   skip: ReadonlySet<string>; // commands that never surface precedents (memory and convention commands)
+  changed?: ReadonlySet<string>; // ids of precedents whose node has changed since they were recorded
 }
 
 /** Precedents matched for one command; a batch has one entry per wrapped command. */
@@ -714,7 +715,9 @@ export function preflightPrecedents(
 
   const tokenIds = TOKEN_KEYS.map((key) => params[key]).filter((v): v is string => typeof v === "string");
   const surfaced = toSurfaced(
-    matchPrecedents(index, { tokenIds, nodeIds: ctx.nodeRefs(params), pageId: ctx.pageId })
+    matchPrecedents(index, { tokenIds, nodeIds: ctx.nodeRefs(params), pageId: ctx.pageId }),
+    undefined,
+    ctx.changed
   );
   return surfaced ? { surfaced } : null;
 }

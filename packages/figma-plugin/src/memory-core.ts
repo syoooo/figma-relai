@@ -12,6 +12,9 @@ export type PrecedentSource = "gate" | "chat" | "manual";
 export interface PrecedentRef {
   id: string;
   name?: string;
+  // Node refs only: a short hash of the node's key properties when the
+  // precedent was recorded, so a later write can tell the node has changed
+  fp?: string;
 }
 
 export interface PrecedentRefs {
@@ -165,13 +168,33 @@ export function matchPrecedents(index: PrecedentIndex, query: MatchQuery): Prece
   return [...direct, ...pageLevel];
 }
 
+/**
+ * A short hash of a node's key properties — the ones a diff_nodes checkpoint
+ * compares, without position. Eight hex characters, so a precedent with ten
+ * node refs grows by about 150 bytes of the memory's 64,000.
+ */
+export function fingerprint(values: unknown[]): string {
+  const text = JSON.stringify(values);
+  let hash = 0x811c9dc5; // FNV-1a, 32-bit
+  for (let i = 0; i < text.length; i++) {
+    hash ^= text.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
 /** Compact shape attached to write results (in-band surfacing). */
-export function toSurfaced(entries: PrecedentEntry[], max = 2): {
-  precedents: Array<{ text: string; kind: PrecedentKind; date: string }>;
+export function toSurfaced(entries: PrecedentEntry[], max = 2, changed?: ReadonlySet<string>): {
+  precedents: Array<{ text: string; kind: PrecedentKind; date: string; nodeChangedSinceRecorded?: true }>;
   more?: string;
 } | null {
   if (entries.length === 0) return null;
-  const shown = entries.slice(0, max).map((e) => ({ text: e.text, kind: e.kind, date: e.date }));
+  const shown = entries.slice(0, max).map((e) => ({
+    text: e.text,
+    kind: e.kind,
+    date: e.date,
+    ...(changed?.has(e.id) ? { nodeChangedSinceRecorded: true as const } : {}),
+  }));
   const rest = entries.length - shown.length;
   return rest > 0
     ? { precedents: shown, more: `+${rest} more (manage_conventions action:list_precedents)` }

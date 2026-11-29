@@ -43,6 +43,7 @@ import {
   attachPrecedents,
   memoryOpResult,
   preflightPrecedents,
+  precedentsChangedSinceRecorded,
   readMemory,
   recordGatePrecedent,
   recordPrecedent,
@@ -526,7 +527,11 @@ const onPanelMessage = async (msg: any) => {
       }
 
       // This file's precedents, matched against the file before the write
-      const pre = preflightPrecedents(command, params || {});
+      const pre = preflightPrecedents(
+        command,
+        params || {},
+        await precedentsChangedSinceRecorded(command, params || {})
+      );
 
       if (needsApproval(currentWalls().confirmLevel, command, params ?? {})) {
         const verdict = await approvalGate.request(id, command, params ?? {}, cardPrecedents(pre));

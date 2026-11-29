@@ -19,6 +19,7 @@ import {
   assertCapacity,
   assertUpdateCapacity,
   buildIndex,
+  fingerprint,
   makeId,
   validatePrecedentInput,
   type PrecedentEntry,
@@ -66,9 +67,41 @@ export function postMemoryState(entries?: PrecedentEntry[]): void {
   figma.ui.postMessage({ type: "memory-state", entries: entries ?? readMemory() });
 }
 
+// The key properties a diff_nodes checkpoint compares, without position:
+// moving a node is not changing what a ruling was about.
+function nodeFingerprint(node: BaseNode): string {
+  const n = node as SceneNode & Record<string, unknown>;
+  const mixed = (v: unknown) => (typeof v === "symbol" ? "mixed" : v);
+  const round = (v: unknown) => (typeof v === "number" ? Math.round(v * 100) / 100 : mixed(v));
+  const paints = (list: unknown) =>
+    Array.isArray(list)
+      ? (list as Array<Paint & { boundVariables?: { color?: { id?: string } } }>).map((p) => [
+          p.type,
+          p.visible !== false,
+          p.type === "SOLID" ? [round(p.color.r), round(p.color.g), round(p.color.b), round(p.opacity ?? 1)] : null,
+          p.boundVariables?.color?.id ?? null,
+        ])
+      : mixed(list);
+  const main = n.type === "INSTANCE" ? ((n as unknown as { mainComponent?: { id: string } | null }).mainComponent?.id ?? null) : null;
+  return fingerprint([
+    n.type,
+    round(n.width),
+    round(n.height),
+    paints(n.fills),
+    paints(n.strokes),
+    round(n.cornerRadius),
+    round(n.opacity),
+    mixed(n.layoutMode) ?? null,
+    round(n.itemSpacing),
+    [n.paddingTop, n.paddingRight, n.paddingBottom, n.paddingLeft].map(round),
+    Array.isArray(n.children) ? (n.children as unknown[]).length : null,
+    main,
+  ]);
+}
+
 // Resolve ref ids to {id, name} so the panel can display names even after
 // the referenced thing is renamed (match stays by id).
-async function resolveRefs(refs: unknown): Promise<PrecedentRefs | undefined> {
+async function resolveRefs(refs: unknown, withFingerprints = true): Promise<PrecedentRefs | undefined> {
   if (!refs || typeof refs !== "object") return undefined;
   const input = refs as { tokens?: string[]; nodes?: string[]; pages?: string[] };
   const out: PrecedentRefs = {};
@@ -101,7 +134,7 @@ async function resolveRefs(refs: unknown): Promise<PrecedentRefs | undefined> {
       if (typeof id !== "string") continue;
       try {
         const n = await figma.getNodeByIdAsync(id);
-        resolved.push({ id, name: n?.name });
+        resolved.push(n && withFingerprints ? { id, name: n.name, fp: nodeFingerprint(n) } : { id, name: n?.name });
       } catch {
         resolved.push({ id });
       }
@@ -133,7 +166,9 @@ export async function recordPrecedent(params: {
     date: new Date().toISOString().slice(0, 10),
     kind,
     text,
-    refs: await resolveRefs(params.refs),
+    // An approval reason is recorded before the approved write runs, so a
+    // fingerprint taken now would report that very write as a change
+    refs: await resolveRefs(params.refs, params.source !== "gate"),
     source: params.source ?? "chat",
   };
   assertCapacity(entries, entry);
@@ -210,18 +245,64 @@ const MEMORY_COMMANDS = new Set([
  * before dispatch and hand the result to attachPrecedents (and its texts to
  * the approval card). Null when nothing matched.
  */
-export function preflightPrecedents(command: string, params: Record<string, unknown>): PrecedentPreflight | null {
+export function preflightPrecedents(
+  command: string,
+  params: Record<string, unknown>,
+  changed?: ReadonlySet<string>
+): PrecedentPreflight | null {
   try {
     const ctx: PrecedentContext = {
       pageId: figma.currentPage.id,
       isWrite: isWriteCommand,
       nodeRefs: collectNodeRefs,
       skip: MEMORY_COMMANDS,
+      changed,
     };
     return matchBeforeWrite(getIndex(), command, params, ctx);
   } catch {
     return null; // surfacing must never break the command itself
   }
+}
+
+/**
+ * Ids of the precedents on the nodes this command (or a command in its batch)
+ * touches whose node no longer matches the fingerprint taken when the
+ * precedent was recorded. Hand it to preflightPrecedents. Only touched nodes
+ * are read, so a write costs one lookup per node it names.
+ */
+export async function precedentsChangedSinceRecorded(
+  command: string,
+  params: Record<string, unknown>
+): Promise<Set<string>> {
+  const changed = new Set<string>();
+  try {
+    const nodeIds = new Set<string>();
+    const walk = (cmd: string, p: Record<string, unknown>, depth: number) => {
+      for (const id of collectNodeRefs(p)) nodeIds.add(id);
+      if (cmd !== "batch_execute" || !Array.isArray(p.commands) || depth >= 3) return;
+      for (const item of p.commands as Array<{ command?: unknown; params?: unknown }>) {
+        if (item && typeof item.command === "string") {
+          walk(item.command, (item.params && typeof item.params === "object" ? item.params : {}) as Record<string, unknown>, depth + 1);
+        }
+      }
+    };
+    walk(command, params, 0);
+    const index = getIndex();
+    for (const nodeId of nodeIds) {
+      const entries = index.byNode.get(nodeId);
+      if (!entries) continue;
+      const node = await figma.getNodeByIdAsync(nodeId).catch(() => null);
+      if (!node) continue;
+      const now = nodeFingerprint(node);
+      for (const entry of entries) {
+        const ref = entry.refs?.nodes?.find((r) => r.id === nodeId);
+        if (ref?.fp && ref.fp !== now) changed.add(entry.id);
+      }
+    }
+  } catch {
+    // surfacing must never break the command itself
+  }
+  return changed;
 }
 
 /** Put the precedents matched before the write on the command's result. */
