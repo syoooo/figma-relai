@@ -188,6 +188,9 @@ registerHandler("audit_readiness", async () => {
   const semantic = variables.length
     ? variables.filter((v) => v.name.includes("/")).length / variables.length
     : 0;
+  // A variable without a WEB code syntax reaches handoff and code tools under
+  // its Figma name, which no stylesheet has
+  const withWebSyntax = variables.filter((v) => v.codeSyntax?.WEB).length;
   const fp = await fingerprintFor(undefined);
   const components = figma.currentPage.findAllWithCriteria({ types: ["COMPONENT", "COMPONENT_SET"] });
   const styles = [
@@ -199,7 +202,8 @@ registerHandler("audit_readiness", async () => {
   const parts = [
     { key: "conventions", score: conventions.length > 0 ? 20 : 0, max: 20, gap: "Write file conventions (manage_conventions action:set) — naming rules, token routing, no-go zones." },
     { key: "precedents", score: Math.min(precedents, 15), max: 15, gap: "Record rulings as precedents as you adjudicate — the file learns your judgment." },
-    { key: "semanticTokens", score: Math.round(semantic * 25), max: 25, gap: "Structure variable names semantically (group/step, e.g. color/interactive/primary)." },
+    { key: "semanticTokens", score: Math.round(semantic * 15), max: 15, gap: "Structure variable names semantically (group/step, e.g. color/interactive/primary)." },
+    { key: "codeSyntax", score: variables.length ? Math.round((withWebSyntax / variables.length) * 10) : 0, max: 10, gap: "Give each variable a WEB code syntax (manage_variables action:set_code_syntax) so handoff and code tools name the token your code uses." },
     { key: "tokenizedPaint", score: Math.round(fp.tokenizedPaintRate * 20), max: 20, gap: "Bind hardcoded paints to variables (manage_variables action:tokenize)." },
     { key: "components", score: components.length > 0 ? 10 : 0, max: 10, gap: "Componentize repeated UI so agents instantiate instead of redrawing." },
     { key: "styles", score: styles.length > 0 ? 10 : 0, max: 10, gap: "Publish shared text/effect styles." },
@@ -216,7 +220,7 @@ registerHandler("audit_readiness", async () => {
     score,
     parts: parts.map(({ key, score: s, max }) => ({ key, score: s, max })),
     topGaps: gaps,
-    inputs: { variableCount: variables.length, precedents, conventionsChars: conventions.length },
+    inputs: { variableCount: variables.length, variablesWithWebCodeSyntax: withWebSyntax, precedents, conventionsChars: conventions.length },
   };
 });
 
@@ -661,12 +665,14 @@ registerHandler("audit_node_tokens", async (params) => {
 
   const wideScopes: Array<{ name: string; resolvedType: string }> = [];
   const borrowed: Array<{ token: string; aliases: string }> = [];
+  const noWebCodeSyntax: string[] = [];
   for (const id of ids) {
     const v = byId.get(id);
     if (!v) continue;
     if (v.scopes.length === 0 || v.scopes.indexOf("ALL_SCOPES") >= 0) {
       wideScopes.push({ name: v.name, resolvedType: v.resolvedType });
     }
+    if (!v.codeSyntax?.WEB) noWebCodeSyntax.push(v.name);
     for (const value of Object.values(v.valuesByMode)) {
       const alias = value as { type?: string; id?: string };
       if (!alias || alias.type !== "VARIABLE_ALIAS" || !alias.id) continue;
@@ -684,6 +690,7 @@ registerHandler("audit_node_tokens", async (params) => {
     tokensBound: ids.size,
     wideScopes,
     borrowed,
+    noWebCodeSyntax,
     truncated: propertyReads > PROPERTY_READ_LIMIT,
     foundationGroups: [...hubs].sort(),
   };

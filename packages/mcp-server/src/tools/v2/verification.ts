@@ -77,7 +77,7 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
   // ─── validate_design_rules ──────────────────────────────────────
   server.tool(
     "validate_design_rules",
-    "Run design quality rules on a node: token coverage, token scopes, cross-component token borrowing, dimension stability across states, fixed-size text that would clip, auto-layout usage, naming conventions, and accessibility basics. Use after modifications and before calling a component done — these rules catch the faults that look perfect on the canvas and surface weeks later in someone else's file. Returns pass/fail for each rule with fix suggestions.",
+    "Run design quality rules on a node: token coverage, token scopes, cross-component token borrowing, bound tokens without a WEB code syntax, dimension stability across states, fixed-size text that would clip, auto-layout usage, naming conventions, and accessibility basics. Use after modifications and before calling a component done — these rules catch the faults that look perfect on the canvas and surface weeks later in someone else's file. Returns pass/fail for each rule with fix suggestions.",
     {
       nodeId: z.string().optional().describe("Root node to validate (default: current selection)"),
       platform: z.enum(["desktop", "mobile"]).optional().describe("Target-size profile for the touch rule: desktop 24px (default), mobile 44px"),
@@ -282,6 +282,7 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
             tokensBound?: number;
             wideScopes?: Array<{ name: string; resolvedType: string }>;
             borrowed?: Array<{ token: string; aliases: string }>;
+            noWebCodeSyntax?: string[];
             truncated?: boolean;
           };
           if (tok && typeof tok.tokensBound === "number") {
@@ -311,6 +312,22 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
                 ? { tool: "manage_variables", reason: "Re-point the borrowing token at the same upstream the lender uses", args: { action: "update" } }
                 : undefined,
             });
+            // Older plugins do not report it; leave the rule out rather than pass it
+            if (Array.isArray(tok.noWebCodeSyntax)) {
+              const bare = tok.noWebCodeSyntax;
+              results.push({
+                rule: "token_code_syntax",
+                passed: bare.length === 0,
+                severity: "warning",
+                message: bare.length
+                  ? `${bare.length} of ${tok.tokensBound} bound token(s) have no WEB code syntax: ${bare.slice(0, 4).join(", ")}${bare.length > 4 ? "…" : ""}. Handoff and code tools will name them by their Figma name, which your code does not have.`
+                  : `Every local bound token has a WEB code syntax (${tok.tokensBound} bound)`,
+                nodeId: targetId,
+                fix: bare.length
+                  ? { tool: "manage_variables", reason: "Set each token's WEB code syntax to the name your code uses", args: { action: "set_code_syntax", platform: "WEB" } }
+                  : undefined,
+              });
+            }
           }
         } catch {
           // plugin build without the handler — rules silently absent
