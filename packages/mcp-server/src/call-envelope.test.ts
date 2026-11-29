@@ -142,6 +142,30 @@ describe("successful calls", () => {
     expect(meta(result).calls[0].law).toEqual(law);
   });
 
+  test("designer events a composing tool left out of its text still reach the agent", async () => {
+    const events = [{ type: "selection_change", ts: 1, nodeIds: ["1:2"] }];
+    let n = 0;
+    const env = envelope(async () => (++n === 1 ? { pages: 2, designer_events: events } : { styles: 0 }));
+    env.server.tool("overview", "d", {}, async () => {
+      const a = (await env.sendCommand("get_pages", {})) as { pages: number };
+      const b = (await env.sendCommand("get_styles", {})) as { styles: number };
+      return { content: [{ type: "text", text: JSON.stringify({ pages: a.pages, styles: b.styles }) }] };
+    });
+    const result = await env.call("overview");
+    const told = texts(result).find((t) => t?.includes("designer_events"));
+    expect(told && JSON.parse(told)).toEqual({ designer_events: events });
+  });
+
+  test("designer events already in the text are not told twice", async () => {
+    const events = [{ type: "selection_change", ts: 1, nodeIds: ["1:2"] }];
+    const env = envelope(async () => ({ id: "1:2", designer_events: events }));
+    env.server.tool("one", "d", {}, async () => ({
+      content: [{ type: "text", text: JSON.stringify(await env.sendCommand("get_node", {})) }],
+    }));
+    const result = await env.call("one");
+    expect(texts(result).filter((t) => t?.includes("designer_events"))).toHaveLength(1);
+  });
+
   test("a tool that never reaches the plugin reports no outcome", async () => {
     const env = envelope(async () => ({}));
     env.server.tool("local_thing", "d", {}, async () => ({ content: [{ type: "text", text: "ok" }] }));

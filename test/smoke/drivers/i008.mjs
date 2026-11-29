@@ -20,7 +20,7 @@ export default async function (ctx) {
   });
   const o = await ctx.call('get_document_overview', {}, { note: 'second command (composed read)' });
   const g = await ctx.call('get_events', { scope: 'designer' }, { target: false, note: 'get_events after the composed read' });
-  const seen = JSON.stringify(o.json?.designer_events ?? []).includes(id) || g.text.includes(id);
-  ctx.note('composedReadKeepsEvents', { seen, overviewKeys: Object.keys(o.json ?? {}), getEvents: g.text.slice(0, 200) });
+  const told = o.texts.find((t) => t.includes('"designer_events"')) ?? '';
+  ctx.check('the composed read carries the selection change too, in a block of its own', told.includes(id) && !(o.json?.designer_events), { told: told.slice(0, 300), overviewKeys: Object.keys(o.json ?? {}), getEvents: g.text.slice(0, 200) });
   await ctx.script(`(await figma.getNodeByIdAsync(${JSON.stringify(id ?? '')}))?.remove(); return true;`, { note: 'cleanup' });
 }

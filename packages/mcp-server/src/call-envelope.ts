@@ -66,6 +66,8 @@ interface CallScope {
   expectFile?: string;
   cancelRequested: boolean;
   lastError?: RelaiError;
+  // Designer events the connection put on this call's command results
+  events?: unknown[];
 }
 
 const scopes = new AsyncLocalStorage<CallScope>();
@@ -205,6 +207,8 @@ function recordSuccess(scope: CallScope, command: string, slot: CommandSlot, res
   if (meta?.file) scope.file = meta.file;
   if (Array.isArray(meta?.law) && meta.law.length > 0) receipt.law = meta.law;
   if (slot.settled?.cancelRequested) scope.cancelRequested = true;
+  const events = (result as { designer_events?: unknown } | null)?.designer_events;
+  if (Array.isArray(events) && events.length > 0) scope.events = [...(scope.events ?? []), ...events];
 
   if (command === "batch_execute" && Array.isArray(result)) {
     receipt.items = result.map(batchItem);
@@ -239,7 +243,7 @@ function batchItem(raw: unknown): { command: string; outcome: Outcome; code?: Er
 export function finalizeResult(
   name: string,
   result: ToolResult,
-  scope: Pick<CallScope, "receipts" | "partial" | "file" | "room" | "cancelRequested" | "lastError"> & {
+  scope: Pick<CallScope, "receipts" | "partial" | "file" | "room" | "cancelRequested" | "lastError" | "events"> & {
     expectFile?: string;
   },
   readOnly: boolean
@@ -331,6 +335,14 @@ export function finalizeResult(
   if (law.length > 0) {
     const warning = lawRestoredWarning(law);
     content.push({ type: "text", text: JSON.stringify({ law, ...(warning ? { warnings: [warning] } : {}) }) });
+  }
+
+  // The connection hands designer events out once, on a command's result. A
+  // tool that composes its text from several commands drops them, and they are
+  // gone from get_events too, so they ride along here instead
+  const events = scope.events ?? [];
+  if (events.length > 0 && !content.some((item) => typeof item.text === "string" && item.text.includes('"designer_events"'))) {
+    content.push({ type: "text", text: JSON.stringify({ designer_events: events }) });
   }
 
   const showReceipt =

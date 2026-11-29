@@ -52,7 +52,7 @@ Each release:
 5. **Presence**: with no plugin open since the MCP client started, ask the AI to run a command → immediate "No Figma plugin is connected" (not a 30 s timeout). A plugin that was open and then closed is waited for first (item 104). Open the plugin → its badge shows "AI connected ✓" once the agent is in the room.
 6. **Stop button**: run a large `set_text` bulk edit (50+ nodes), press **Stop** in the plugin → remaining items are skipped and reported as `cancelled`, the items already written as applied, and the result is `partial` (see item 67 for the full Stop check).
 7. **Code-exec toggle**: turn "Allow code execution" OFF → `execute_figma` returns the disabled-error naming the toggle. Turn ON → a small script (e.g. `return figma.currentPage.name`) succeeds, logs appear.
-8. **Designer events**: click a different node between two AI commands → the second response contains `designer_events` with the selection change (or `get_events` returns it).
+8. **Designer events**: click a different node between two AI commands → the second response contains `designer_events` with the selection change (or `get_events` returns it). A read the server composes from several plugin commands (`get_document_overview`) carries them in a text block of its own.
 
 ## Error-path checks
 
