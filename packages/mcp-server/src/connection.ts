@@ -1,5 +1,5 @@
 import WebSocket from "ws";
-import { v4 as uuidv4 } from "uuid";
+import { randomUUID } from "node:crypto";
 import { logger } from "./logger.js";
 import { RequestTracker } from "./request-tracker.js";
 import {
@@ -501,7 +501,7 @@ export class FigmaConnection {
 
   // Join a room at the relay without making it the default room
   private async relayJoin(room: string): Promise<void> {
-    const id = uuidv4();
+    const id = randomUUID();
     await this.relayRequest(
       id,
       {
@@ -557,7 +557,7 @@ export class FigmaConnection {
   // Ask the relay which rooms exist and who is in them
   async listRooms(): Promise<RoomSummary[]> {
     await this.ensureConnected();
-    const id = uuidv4();
+    const id = randomUUID();
     return this.relayRequest<RoomSummary[]>(id, { type: "list_rooms", id }, 5000, "the room listing");
   }
 
@@ -834,7 +834,7 @@ export class FigmaConnection {
         : {}),
     };
 
-    const id = uuidv4();
+    const id = randomUUID();
     const request = {
       id,
       type: "message",
