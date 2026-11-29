@@ -113,6 +113,7 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
         // rule is listed as not checked instead of passing 0 of 0.
         let coverage: number | null;
         let coverageDetail = "";
+        let nothingToCheck = "no fills or strokes in scope";
         const notChecked: Array<{ rule: string; reason: string }> = [];
         try {
           const audit = await sendCommand("audit_colors", { nodeId: targetId }, 60000) as any;
@@ -120,11 +121,12 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
           coverage = audit.totalProperties > 0 ? audit.boundCount / audit.totalProperties : null;
           coverageDetail = ` (${audit.boundCount}/${audit.totalProperties} paint props across ${audit.scanned} nodes${audit.hiddenCount ? `, ${audit.hiddenCount} hidden unbound` : ""})`;
         } catch {
-          coverage = calculateTokenCoverage(nodeInfo, bv) ?? 1;
+          coverage = calculateTokenCoverage(nodeInfo, bv);
           coverageDetail = " (shallow — old plugin build)";
+          nothingToCheck = "nothing the shallow check can measure (old plugin build)";
         }
         if (coverage === null) {
-          notChecked.push({ rule: "token_coverage", reason: "no fills or strokes in scope" });
+          notChecked.push({ rule: "token_coverage", reason: nothingToCheck });
         } else results.push({
           rule: "token_coverage",
           passed: coverage >= 0.8,

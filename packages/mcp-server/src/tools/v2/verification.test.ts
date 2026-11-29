@@ -7,7 +7,7 @@ import { register } from "./verification.js";
 // answers the colour audit with the counts it is given.
 type Handler = (args: Record<string, unknown>) => Promise<{ content: Array<{ text: string }> }>;
 
-function validate(colors: { boundCount: number; totalProperties: number }) {
+function validate(colors: { boundCount: number; totalProperties: number } | null) {
   const handlers = new Map<string, Handler>();
   const server = {
     tool: (name: string, ...rest: unknown[]) => handlers.set(name, rest[rest.length - 1] as Handler),
@@ -15,7 +15,7 @@ function validate(colors: { boundCount: number; totalProperties: number }) {
   const sendCommand: SendCommandFn = async (command) => {
     if (command === "get_node_info") return { id: "1:1", name: "Card", type: "GROUP" };
     if (command === "get_bound_variables") return { boundVariables: {} };
-    if (command === "audit_colors") return { ...colors, scanned: 3 };
+    if (command === "audit_colors" && colors) return { ...colors, scanned: 3 };
     throw new Error("not in this build");
   };
   register(server, sendCommand);
@@ -36,5 +36,13 @@ describe("token coverage", () => {
     expect(rule.passed).toBe(false);
     expect(rule.message).toStartWith("Token coverage: 25%");
     expect(res.data.notChecked).toBeUndefined();
+  });
+
+  test("an old plugin build with nothing the shallow check can measure does not pass either", async () => {
+    const res = await validate(null);
+    expect(res.data.results.find((r: { rule: string }) => r.rule === "token_coverage")).toBeUndefined();
+    expect(res.data.notChecked).toEqual([
+      { rule: "token_coverage", reason: "nothing the shallow check can measure (old plugin build)" },
+    ]);
   });
 });

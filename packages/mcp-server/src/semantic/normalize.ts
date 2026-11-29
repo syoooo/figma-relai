@@ -184,7 +184,7 @@ export function calculateTokenCoverage(
     if (boundVariables && hasBinding(boundVariables, "cornerRadius")) boundProps++;
   }
 
-  if (totalProps === 0) return 1; // No styleable properties = fully covered
+  if (totalProps === 0) return null; // Nothing to bind is not full coverage
   return Math.round((boundProps / totalProps) * 100) / 100;
 }
 
