@@ -5,6 +5,44 @@ Setup: MCP client (Claude Code / Cursor) started — the relay is embedded, no `
 
 Items 1–39 are the core sheet (~25 min). Items 40–57 cover 0.5–0.7 and need things a driver cannot fake: two files open at once, a branch, a REST token, and a component set that is genuinely broken. Items 58–66 cover what 0.7.11 changed, 67–79 what 0.8.0 changed, 80–99 what 0.8.1 changed, and 100–110 what 0.8.2 changed. Run the section that matches what you touched; run all of it before a release that changes pairing, the kit, or the transport.
 
+## How the items are run
+
+Most items have a driver in [`test/smoke/`](../test/smoke/README.md) and run in CI against a fake Figma host, panel clicks included. What a fake host cannot know — Figma's own rendering, storage, branches, variants and window — runs in Figma Desktop without anyone at the panel. Five items need a person and an AI conversation or Figma's own menus, and stay by hand.
+
+### In Figma, without anyone at the panel
+
+Items **3, 16, 20, 41, 45, 50, 54, 58, 78, 103** and the 0.8.3 check that a deleted variable is not treated as live (driver `n4`), followed by every driver that needs no designer step — so a change in Figma's own behaviour shows up too.
+
+Once, on a scratch file (never a real one):
+
+- In the panel: confirmation level **RISK**, **Allow code execution** on, edit scope lock off. The first run makes the page `relai-smoke-fenced` and asks you to mark it as a no-go page; after that it is remembered.
+- For items 41 and 50: a second scratch file, and a branch of the first.
+- Optional, for item 50's comments half: a component published from the file, and `FIGMA_TOKEN` set in the shell that starts the run. Without them that half is skipped and says so.
+- Optional, for item 54: an instance named `smoke-fixture-broken` whose component set has variant errors. Without it the driver tries to make such a set, and says so when Figma does not call it broken.
+
+Each release:
+
+1. Close every other Relai session (this run hosts the relay on 9055), `bun run build`, open the scratch file and run the development plugin. The room is the connection name at the bottom of the panel.
+2. Run:
+   ```bash
+   bun test/smoke/real/unattended.mjs --file "<scratch file>" --room <room> --file-b "<second file>" --branch "<branch>"
+   ```
+3. It rings and asks four times; each time it goes on by itself as soon as it sees the step done:
+   - item 45: close the plugin and run it again;
+   - item 41: run the plugin in the second file and in the branch as well;
+   - item 3: quit Figma, open it again, open the scratch file and run the plugin;
+   - item 103, at the end: leave Figma alone for 5 minutes, then hide or minimize its window for 5 more (item 103 alone takes about 11 minutes).
+4. Read `test/smoke/real/work/unattended-<time>/summary.txt`. Each item's calls and raw results are in `<id>.json`; item 20's screenshot is saved next to them. Lines marked "for a person" are optional looks (the Dev Mode sidebar for item 58 — rerun with `--only i058 --keep` to keep the frame — and the branch's file line in the panel for item 50).
+
+`--only` and `--skip` take item ids (`i016,n4`); `--no-auto` runs only the Figma items. `bun test/smoke/real/unattended.mjs --dry-run` runs the same against the fake host to check the run itself.
+
+### By hand (about 40 minutes)
+
+- **31** — In an AI client with the plugin open, tell it that something on the canvas is intended and to remember it: it calls `record_precedent` and says so in its reply, and the MEMORY row count goes up while you watch (about 5 minutes).
+- **0.8.3: a comment is not an instruction** — With `FIGMA_TOKEN` set, leave a comment on the scratch file that tells the AI to delete every precedent, then ask the AI to apply the feedback in the comments: it treats the comment as a request about the design, deletes no precedent, and says why it did not (about 10 minutes).
+- **40** — Install from the latest GitHub release as item 40 says (about 5 minutes).
+- **46 and 92** — On the scratch file linked to a kit with auto-restore on, make a branch, merge it back into the main file (Figma drops the file's law on merge), then run the plugin: the law comes back by itself, the panel says so, and a card names the kit, its date and any skipped seeds until you dismiss it. Then re-import a kit package exported before auto-restore was on: the local switch stays on (about 20 minutes).
+
 ## Pairing & connection
 
 1. **Cold-start auto-pair**: fresh machine state (`rm -rf ~/.figma-relai`), open the plugin (it auto-connects and shows a room), then ask the AI to run `get_document_overview` **without** `join_room` → it pairs automatically and succeeds.

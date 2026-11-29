@@ -34,6 +34,15 @@ node test/smoke/real/run.mjs stop
 
 Item 91 and 107 need a second file: add `--file-b "<name>" --room-b <room>`. The daemon keeps its queue, results and fixtures in `test/smoke/real/work/` (`--work` moves it), and uses a temporary state directory unless `--state` names one.
 
+### Against Figma, nobody at the panel
+
+```bash
+bun test/smoke/real/unattended.mjs --file "<exact file name>" --room <room> [--file-b "<name>"] [--branch "<name>"]
+bun test/smoke/real/unattended.mjs --dry-run        # the same run against the fake host
+```
+
+This runs the items only Figma can answer (the drivers with `fake: false`), then every driver whose source has no designer step, in one server session, and writes `test/smoke/real/work/unattended-<time>/` (`<id>.json`, `summary.txt`, `summary.json`, `server.log`). Before the first item it checks that the plugin is on the relay, that it is the named file, and that a script runs without an approval card. A step only a person can take (closing the plugin, opening another file, quitting Figma, hiding its window) is `promptUntil(ctx, { act, message, until })` from `lib/figma.mjs`: the runner rings and shows the message, and the driver polls `until` and goes on by itself; under the daemon it is an ordinary pause. In a dry run the runner does `act` on the fake host instead, and checks that need an API the fake host lacks do not count against the Figma-only items. The checklist's [How the items are run](../../docs/smoke-checklist.md#how-the-items-are-run) has the one-time setup of the scratch file.
+
 ### Comparing two runs
 
 ```bash
@@ -58,6 +67,8 @@ test/smoke/
   host/plugin.mjs   one plugin run: code.js in a vm, ui.html in Chrome, the postMessage bridge between them
   host/index.mjs    the files, the machine they share, opening and closing the plugin, panel helpers
   real/daemon.mjs, real/run.mjs   the same drivers against Figma
+  real/unattended.mjs  Figma-only items and drivers that need nobody, in one go
+  lib/figma.mjs     what those items use: the rooms listed, a step a person takes, the window, PNGs
 ```
 
 ## Adding an item

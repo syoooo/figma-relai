@@ -1,8 +1,8 @@
 // 54. A broken component set does not kill a whole-file audit. Which sets Figma calls
-// broken, and how its getters throw, is Figma's: the driver uses a set named
-// "relai-smoke-broken-set" if the file has one (it may sit on no page, reached only
-// through an instance), else tries to make one (two variants with the same values),
-// and first proves that the set really throws.
+// broken, and how its getters throw, is Figma's: the driver uses an instance named
+// "smoke-fixture-broken" if the file has one (its set may sit on no page at all; the
+// name keeps teardown's relai-smoke-* sweep off it), else tries to make a set with two
+// variants of the same values, and first proves that the instance really throws.
 export const meta = { title: '54 a broken component set does not stop the audit', fake: false };
 
 export default async function (ctx) {
@@ -10,7 +10,7 @@ export default async function (ctx) {
     `await figma.loadAllPagesAsync();
      const probe = (inst) => { try { void inst.componentProperties; return false; } catch (e) { return String(e.message || e); } };
      let made = [];
-     let inst = figma.root.findAll((n) => n.type === "INSTANCE" && n.name === "relai-smoke-broken-instance")[0];
+     let inst = figma.root.findAll((n) => n.type === "INSTANCE" && n.name === "smoke-fixture-broken")[0];
      if (!inst) {
        const a = figma.createComponent(); a.name = "State=On"; a.resize(40, 40);
        const b = figma.createComponent(); b.name = "State=On"; b.resize(40, 40);
