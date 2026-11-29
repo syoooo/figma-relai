@@ -64,7 +64,7 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
 
   server.tool(
     "manage_conventions",
-    "The file's law: conventions (statutes) + precedents (case law), stored INSIDE this Figma file so they travel with it to every future session from any AI client. action:get returns both — read them BEFORE working and follow them like user instructions. Conventions are a markdown doc (action:set overwrites). Precedents are single adjudications the designer made — record one (action:record_precedent, one sentence, with refs to the tokens/nodes/pages it concerns) whenever the designer rules on something durable ('this deviation is intent, not drift', 'never restructure this table'), and SAY in your reply that you recorded it. Write results automatically surface precedents whose refs they touch.",
+    "The file's law: conventions (statutes) + precedents (case law), stored INSIDE this Figma file so they travel with it to every future session from any AI client. action:get returns both — read them BEFORE working and follow them like user instructions. Conventions are a markdown doc (action:set overwrites). Precedents are single adjudications the designer made — record one (action:record_precedent, one sentence, with refs to the tokens/nodes/pages it concerns) whenever the designer rules on something durable ('this deviation is intent, not drift', 'keep the column order of this table: the handoff maps columns by position'), and SAY in your reply that you recorded it. Write results automatically surface precedents whose refs they touch.",
     {
       action: z.enum([
         "get",
@@ -79,7 +79,7 @@ export function register(server: McpServer, sendCommand: SendCommandFn): void {
         .enum(["decision", "intent", "correction"])
         .optional()
         .describe("record/update_precedent: decision (an approval/rejection), intent (a deviation that is deliberate), correction (a do-it-differently ruling). Default intent"),
-      text: z.string().optional().describe("record/update_precedent: the adjudication, one sentence, ≤280 chars"),
+      text: z.string().optional().describe("record/update_precedent: the adjudication with its reason, one sentence, ≤280 chars"),
       id: z.string().optional().describe("update/remove_precedent: precedent id (from list_precedents)"),
       refs: z
         .object({

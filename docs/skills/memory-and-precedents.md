@@ -20,10 +20,10 @@ A precedent outranks your own judgment about what "looks wrong". If a precedent 
 Record a precedent (`action:record_precedent`) when the designer **rules** on something durable. The signal is adjudication language:
 
 - "This is intentional, not drift" → `kind: "intent"`
-- "Approved — but never restructure this table again" → `kind: "decision"`
+- "Approved — keep this table's column order; the dev handoff maps columns by position" → `kind: "decision"`
 - "Don't do it that way; do X instead" → `kind: "correction"`
 
-One precedent = one sentence (≤280 chars), written so a future session with zero context understands the ruling. Attach `refs` — the variable IDs, node IDs, or page IDs the ruling concerns — because refs power in-band surfacing: any future write that touches them gets the precedent attached to its result automatically.
+One precedent = one sentence (≤280 chars), written so a future session with zero context understands the ruling. Write the ruling with its reason, as the designer gave it — a later session can only tell that a ruling no longer applies when it knows why it was made — and leave the scope to `refs`. Attach `refs` — the variable IDs, node IDs, or page IDs the ruling concerns — because refs power in-band surfacing: any future write that touches them gets the precedent attached to its result automatically.
 
 **Always say in your reply that you recorded it** ("已记进备忘：…"). Recording silently breaks the designer's trust in what the file knows.
 
