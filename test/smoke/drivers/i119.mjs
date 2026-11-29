@@ -1,6 +1,6 @@
 // 119 (0.8.3). A script that throws says whether the file changed: one with nothing in it
 // that could write is not_applied and says the file did not change; one that wrote before
-// the throw stays unknown.
+// the throw stays unknown. The tool's description names the dynamic-page async APIs.
 export const meta = { title: '119 a read-only script that throws is not_applied' };
 
 export default async function (ctx) {
@@ -21,4 +21,7 @@ export default async function (ctx) {
   const left = await ctx.script(`const n = figma.currentPage.findAll((n) => n.name === "relai-smoke-119"); const k = n.length; for (const x of n) x.remove(); return k;`, { note: 'what the write left, cleaned up' });
   ctx.check('the rectangle made before the throw is in the file', left.json?.result === 1, left.text.slice(0, 200));
 
+  const t = await ctx.listTools();
+  const d = t.find((x) => x.name === 'execute_figma')?.description ?? '';
+  ctx.check('the description names the dynamic-page async APIs', /dynamic-page/.test(d) && d.includes('getMainComponentAsync') && d.includes('loadAsync'), d.slice(0, 600));
 }
