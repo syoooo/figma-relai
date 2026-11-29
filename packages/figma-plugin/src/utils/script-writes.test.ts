@@ -32,6 +32,22 @@ describe("scripts that may write", () => {
     `figma["create" + "Rectangle"]();`,
     `const out = {}; nodes.forEach((out) => { out.name = "x"; });`,
     `let out = {}; out = node; out.name = "x";`,
+    `node.remove?.();`,
+    `node["remove"]?.();`,
+    `await relai.text?.(null, "Hi");`,
+    `[node.x, node.y] = [10, 20];`,
+    `({ a: node.name } = { a: "x" });`,
+    `let o = {}; [o] = figma.currentPage.selection; o.visible = false;`,
+    `let o = {}; for (o of figma.currentPage.children) o.name = "x";`,
+    `let o = {}; o &&= figma.currentPage; o.name = "x";`,
+    `figma.triggerUndo();`,
+    `node.lockAspectRatio();`,
+    `figma.smartResize(node, 10, 10);`,
+    `slide.reposition(0, 0);`,
+    `node.clearExplicitVariableModeForCollection(c);`,
+    `await figma.saveVersionHistoryAsync("v");`,
+    `collection.extend("dark");`,
+    `const ノード = figma.currentPage.selection[0]; ノード.name = "x";`,
   ];
   for (const code of writes) {
     test(code, () => expect(scriptMayWrite(code)).toBe(true));
@@ -51,6 +67,9 @@ describe("scripts that only read", () => {
     `if (a.b === c.d || a.b !== 2 || a.b <= 3 || a.b >= 4) return 1;`,
     `await new Promise((r) => setTimeout(r, 100)); return 1;`,
     `const vars = await figma.variables.getLocalVariablesAsync(); return vars.filter((v) => v.scopes.length === 0).length;`,
+    `const { id, name } = figma.currentPage.children[0]; return { id, name };`,
+    `const seen = new Set(); seen.clear(); return \`\${seen.size}=\${"a"}\`;`,
+    `const ボタン = figma.currentPage.findAll((n) => n.name === "ボタン"); return ボタン.length;`,
   ];
   for (const code of reads) {
     test(code, () => expect(scriptMayWrite(code)).toBe(false));
