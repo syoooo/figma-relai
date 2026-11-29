@@ -152,6 +152,35 @@ describe("RelayCore", () => {
     expect(b.ofType("broadcast").length).toBe(1);
   });
 
+  test("a second plugin in a room takes it over; the first is told and gets no more commands", () => {
+    const core = new RelayCore<FakeSocket>();
+    const agent = connect(core);
+    const older = connect(core);
+    const newer = connect(core);
+    join(core, agent, "r1", "agent");
+    join(core, older, "r1", "plugin");
+    join(core, newer, "r1", "plugin");
+
+    expect(older.ofType("superseded")).toEqual([{ type: "superseded", room: "r1" }]);
+    expect(newer.ofType("superseded")).toEqual([]);
+    const peers = agent.ofType("presence").at(-1)?.peers as Array<{ role: string }>;
+    expect(peers.map((p) => p.role).sort()).toEqual(["agent", "plugin"]);
+
+    core.handleMessage(agent, JSON.stringify({ type: "message", room: "r1", message: { id: "m1", command: "create_node", params: {} } }));
+    expect(newer.ofType("broadcast").length).toBe(1);
+    expect(older.ofType("broadcast").length).toBe(0);
+    core.handleMessage(older, JSON.stringify({ type: "message", room: "r1", message: { id: "m1", result: {} } }));
+    expect(older.ofType("error").at(-1)?.message).toBe("Must join room first");
+  });
+
+  test("a plugin joining again on its own socket is not told it was taken over", () => {
+    const core = new RelayCore<FakeSocket>();
+    const plugin = connect(core);
+    join(core, plugin, "r1", "plugin");
+    join(core, plugin, "r1", "plugin");
+    expect(plugin.ofType("superseded")).toEqual([]);
+  });
+
   test("unknown roles are tracked as 'unknown' (backward compatibility)", () => {
     const core = new RelayCore<FakeSocket>();
     const legacy = connect(core);

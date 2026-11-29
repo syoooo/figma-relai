@@ -123,6 +123,19 @@ export class RelayCore<S extends RelaySocket = RelaySocket> {
         const role: PeerRole =
           data.role === "plugin" || data.role === "agent" ? data.role : "unknown";
         const peers = this.roomPeers(room);
+        // One plugin per room: the same file opened twice would otherwise run
+        // every command twice. The newest panel is the one the designer just
+        // opened, so it takes over; the older one leaves the room and is told
+        // why. Its socket is left open: a panel too old to know this message
+        // would otherwise redial and take the room back.
+        if (role === "plugin") {
+          for (const [other, info] of peers) {
+            if (other === ws || info.role !== "plugin") continue;
+            peers.delete(other);
+            this.send(other, { type: "superseded", room });
+            this.log(`A newer plugin took over "${room}"`);
+          }
+        }
         peers.set(ws, { role, meta: data.meta });
         this.log(`Client joined "${room}" as ${role} (${peers.size} clients)`);
 
