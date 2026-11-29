@@ -160,7 +160,7 @@ describe("successful calls", () => {
     const events = [{ type: "selection_change", ts: 1, nodeIds: ["1:2"] }];
     const env = envelope(async () => ({ id: "1:2", designer_events: events }));
     env.server.tool("one", "d", {}, async () => ({
-      content: [{ type: "text", text: JSON.stringify(await env.sendCommand("get_node", {})) }],
+      content: [{ type: "text", text: JSON.stringify(await env.sendCommand("get_node_info", {})) }],
     }));
     const result = await env.call("one");
     expect(texts(result).filter((t) => t?.includes("designer_events"))).toHaveLength(1);
