@@ -1,8 +1,8 @@
-// 0.8.3 N4. A deleted variable is not treated as live. Figma still returns a deleted
+// 114 (0.8.3). A deleted variable is not treated as live. Figma still returns a deleted
 // variable by id (measured with 0.8.2); the plugin now tells it apart by the file's
 // local list. Whether Figma still behaves that way is what only Figma can say, so this
 // first records what getVariableByIdAsync returns, then checks the commands and audits.
-export const meta = { title: 'N4 a deleted variable is not treated as live', fake: false };
+export const meta = { title: '114 a deleted variable is not treated as live', fake: false };
 
 export default async function (ctx) {
   const vid = await ctx.makeVar('relai-smoke-N4');

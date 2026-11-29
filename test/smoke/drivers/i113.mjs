@@ -1,8 +1,8 @@
-// 0.8.3 N3. The plugin open twice in the same file: one create_node makes one node (the
+// 113 (0.8.3). The plugin open twice in the same file: one create_node makes one node (the
 // relay sends a room's commands only to the plugin that joined it last).
 import { PluginRun } from '../host/plugin.mjs';
 
-export const meta = { title: 'N3 two plugins in one file, one node per command' };
+export const meta = { title: '113 two plugins in one file, one node per command' };
 
 export default async function (ctx) {
   let second;

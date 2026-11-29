@@ -1,10 +1,10 @@
-// 0.8.3 N1. The Japanese and Chinese panels at 320 px while the MCP server goes away and
+// 111 (0.8.3). The Japanese and Chinese panels at 320 px while the MCP server goes away and
 // comes back: the connection chip is labelled サーバー / 服务器, its hint follows, the
 // "no server" panel and the guide's two steps read in the language, and nothing spills
 // past the window. No word for the relay is left on screen.
 import { panelWords, say, setLang } from '../lib/designer.mjs';
 
-export const meta = { title: 'N1 the server chip and hints in 日 and 中 at 320 px' };
+export const meta = { title: '111 the server chip and hints in 日 and 中 at 320 px' };
 
 const RELAY_WORDS = /relay|リレー|中继/i;
 

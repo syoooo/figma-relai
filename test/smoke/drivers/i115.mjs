@@ -1,6 +1,6 @@
-// 0.8.3 N5. Variables without a WEB code syntax are reported: the readiness audit counts
+// 115 (0.8.3). Variables without a WEB code syntax are reported: the readiness audit counts
 // them, and validate_design_rules names the bound tokens that lack one.
-export const meta = { title: 'N5 missing WEB code syntax is reported' };
+export const meta = { title: '115 missing WEB code syntax is reported' };
 
 export default async function (ctx) {
   const bare = await ctx.makeVar('relai-smoke-N5/bare');

@@ -1,6 +1,6 @@
-// 0.8.3 N6. A precedent whose node was changed after it was recorded surfaces with
+// 116 (0.8.3). A precedent whose node was changed after it was recorded surfaces with
 // nodeChangedSinceRecorded; moving the node alone does not count.
-export const meta = { title: 'N6 precedent node changed since recorded' };
+export const meta = { title: '116 precedent node changed since recorded' };
 
 export default async function (ctx) {
   const mk = await ctx.call('create_node', { type: 'rectangle', x: 45700, y: 0, width: 40, height: 40, name: 'relai-smoke-N6' }, { note: 'a rectangle' });

@@ -41,7 +41,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Figma-only items in the order a person is around for: the four steps first, the idle
 // item (which ends with hiding the window) last
 const ASKS_FIRST = ['i045', 'i041', 'i050', 'i003'];
-const FIGMA_ONLY = ['i016', 'i020', 'i054', 'i058', 'i078', 'n4'];
+const FIGMA_ONLY = ['i016', 'i020', 'i054', 'i058', 'i078', 'i114'];
 const LAST = ['i103'];
 
 const W = path.resolve(opt('work', path.join(D, 'work')));

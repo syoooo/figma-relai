@@ -1,10 +1,10 @@
-// 0.8.3 N2. Two files push to one kit in turn; the second is refused, and in Japanese
+// 112 (0.8.3). Two files push to one kit in turn; the second is refused, and in Japanese
 // the card says in two sentences that it could not send to the kit, and when and from
 // which file the kit was updated since this file last synced.
 import { momentCard, say, setLang } from '../lib/designer.mjs';
 import { KIT, linkBoth, pushBoth } from '../lib/kit.mjs';
 
-export const meta = { title: 'N2 the Japanese refusal card', files: ['a', 'b'] };
+export const meta = { title: '112 the Japanese refusal card', files: ['a', 'b'] };
 
 const escape = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
