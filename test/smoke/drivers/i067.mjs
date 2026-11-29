@@ -13,7 +13,8 @@ export default async function (ctx) {
     await ctx.sleep(4000);
     await stop(host);
     await ctx.sleep(300);
-    seen.during = (await feed(host))[0];
+    // The script's row, not the newest one: a check the server sends meanwhile lands on top
+    seen.during = (await feed(host)).find((x) => /execute/i.test(x.cmd));
     seen.requested = await say(host, 'cancel_requested');
   });
   const r = await ctx.script(
