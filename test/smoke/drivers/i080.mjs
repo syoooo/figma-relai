@@ -8,7 +8,7 @@ export default async function (ctx) {
   const item = r.items?.[0];
   ctx.check('the item is refused with designer_only', item?.code === 'designer_only' && item?.outcome === 'not_applied', { items: r.items, text: r.text.slice(0, 300) });
   const g = await ctx.guards();
-  ctx.check('the guard is still on', g.text.includes(fx.fencedPageId), g.text.slice(0, 200));
+  ctx.check('the guard is still on', ctx.guarded(g, fx.fencedPageId), g.text.slice(0, 200));
   await ctx.look('The feed row for that batch is vermilion (law style), not plain red.', async (host) => {
     const rows = await feed(host);
     const row = rows.find((r) => r.cmd === 'batch_execute');

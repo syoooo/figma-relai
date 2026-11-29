@@ -35,7 +35,7 @@ export default async function (ctx) {
     }
   );
   const g = await ctx.guards();
-  ctx.check('the fenced page is guarded', g.text.includes(fx.fencedPageId), g.text.slice(0, 300));
+  ctx.check('the fenced page is guarded', ctx.guarded(g, fx.fencedPageId), g.text.slice(0, 300));
   const cur = await ctx.script('return figma.currentPage.id;', { note: 'current page' });
   ctx.check('current page is not the fenced one', cur.text.includes(fx.homePageId), cur.text.slice(0, 120));
 }

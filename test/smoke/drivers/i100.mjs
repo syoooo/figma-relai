@@ -23,5 +23,5 @@ export default async function (ctx) {
   ctx.check('the _meta receipt carries law on the batch call', b.law.some((n) => n.kind === 'law_restored'), b.meta?.calls);
   ctx.check('both items still report their own results', b.items?.length === 2 && b.items.every((i) => i.outcome === 'applied'), b.items);
   const g = await ctx.guards();
-  ctx.check('the guard is back', g.text.includes(fx.fencedPageId), g.text.slice(0, 200));
+  ctx.check('the guard is back', ctx.guarded(g, fx.fencedPageId), g.text.slice(0, 200));
 }
