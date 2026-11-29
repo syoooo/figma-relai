@@ -18,7 +18,7 @@ describe("computeHealthScore", () => {
     const h = computeHealthScore({
       color: { tokenCoverage: 0.5, unboundCount: 12, totalProperties: 24 }, // 50 * 0.30
       layout: { autoLayoutCoverage: 1, issueCount: 0, totalFrames: 6 }, // 100 * 0.25
-      components: { totalInstances: 4, detachedCount: 1 }, // 75 * 0.20
+      components: { totalInstances: 8, detachedCount: 2 }, // 75 * 0.20
       accessibility: { issueCount: 5, checkedNodes: 12 }, // 60 * 0.25
     });
     // 15 + 25 + 15 + 15 = 70
@@ -68,7 +68,7 @@ describe("computeHealthScore", () => {
 
   test("accessibility with no text or targets in scope is not scored", () => {
     const h = computeHealthScore({
-      color: { tokenCoverage: 0.5, unboundCount: 2, totalProperties: 4 },
+      color: { tokenCoverage: 0.5, unboundCount: 4, totalProperties: 8 },
       layout: null,
       components: null,
       accessibility: { issueCount: 0, checkedNodes: 0 },
@@ -76,6 +76,24 @@ describe("computeHealthScore", () => {
     expect(h.categories.map((c) => c.category)).toEqual(["color"]);
     expect(h.notScored).toEqual([{ category: "accessibility", reason: "no text or targets in scope" }]);
     expect(h.score).toBe(50);
+  });
+
+  // One item moves a category of n by 100/n points: under 5, a single node is
+  // a whole grade, so the category is left out rather than scored on noise
+  test("a category with fewer than 5 things to measure is not scored either", () => {
+    const h = computeHealthScore({
+      color: { tokenCoverage: 0.5, unboundCount: 2, totalProperties: 4 },
+      layout: { autoLayoutCoverage: 1, issueCount: 0, totalFrames: 5 },
+      components: { totalInstances: 1, detachedCount: 1 },
+      accessibility: { issueCount: 0, checkedNodes: 3 },
+    });
+    expect(h.categories.map((c) => c.category)).toEqual(["layout"]);
+    expect(h.notScored).toEqual([
+      { category: "color", reason: "only 4 fills or strokes in scope; a score needs at least 5" },
+      { category: "components", reason: "only 1 instance in scope; a score needs at least 5" },
+      { category: "accessibility", reason: "only 3 text layers or targets in scope; a score needs at least 5" },
+    ]);
+    expect(h.score).toBe(100);
   });
 
   test("with nothing scored there is no score and no grade", () => {
@@ -103,6 +121,6 @@ describe("computeHealthScore", () => {
       score: 62,
       grade: "C",
     });
-    expect(HEALTH_SCORING_VERSION).toBe(2);
+    expect(HEALTH_SCORING_VERSION).toBe(3);
   });
 });

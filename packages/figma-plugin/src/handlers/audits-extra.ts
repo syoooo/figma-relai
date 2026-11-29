@@ -186,8 +186,19 @@ registerHandler("audit_voice_drift", async (params) => {
 
 // Bump on any change to how the score is computed, so a reader comparing two
 // runs can tell a changed file from a changed formula. 1 was the formula
-// before it carried a version.
-const READINESS_SCORING_VERSION = 2;
+// before it carried a version; 2 left out tokenized paint on a page with no
+// fills; 3 also on a page with fewer than PAINT_MIN_SAMPLE of them.
+const READINESS_SCORING_VERSION = 3;
+// Under 5 filled layers one layer moves the part by a fifth or more of its points
+const PAINT_MIN_SAMPLE = 5;
+
+function paintShort(n: number): { notScored?: string } {
+  if (n === 0) return { notScored: "no filled layers on this page" };
+  if (n < PAINT_MIN_SAMPLE) {
+    return { notScored: `only ${n} filled layer${n === 1 ? "" : "s"} on this page; a score needs at least ${PAINT_MIN_SAMPLE}` };
+  }
+  return {};
+}
 
 registerHandler("audit_readiness", async () => {
   const conventions = figma.root.getSharedPluginData("relai", "conventions");
@@ -213,8 +224,8 @@ registerHandler("audit_readiness", async () => {
     { key: "precedents", score: Math.min(precedents, 15), max: 15, gap: "Record rulings as precedents as you adjudicate — the file learns your judgment." },
     { key: "semanticTokens", score: Math.round(semantic * 15), max: 15, gap: "Structure variable names semantically (group/step, e.g. color/interactive/primary)." },
     { key: "codeSyntax", score: variables.length ? Math.round((withWebSyntax / variables.length) * 10) : 0, max: 10, gap: "Give each variable a WEB code syntax (manage_variables action:set_code_syntax) so handoff and code tools name the token your code uses." },
-    // A page with no fills has nothing to tokenize; it is left out, not given full marks
-    { key: "tokenizedPaint", score: Math.round(fp.tokenizedPaintRate * 20), max: 20, gap: "Bind hardcoded paints to variables (manage_variables action:tokenize).", ...(fp.paintedNodes === 0 ? { notScored: "no filled layers on this page" } : {}) },
+    // A page with no fills, or too few to judge by, is left out, not given full marks
+    { key: "tokenizedPaint", score: Math.round(fp.tokenizedPaintRate * 20), max: 20, gap: "Bind hardcoded paints to variables (manage_variables action:tokenize).", ...paintShort(fp.paintedNodes) },
     { key: "components", score: components.length > 0 ? 10 : 0, max: 10, gap: "Componentize repeated UI so agents instantiate instead of redrawing." },
     { key: "styles", score: styles.length > 0 ? 10 : 0, max: 10, gap: "Publish shared text/effect styles." },
   ];

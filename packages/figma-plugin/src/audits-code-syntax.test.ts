@@ -85,6 +85,21 @@ describe("readiness score honesty", () => {
     // conventions 0/20, precedents 0/15, semantic names 15/15, code syntax 5/10,
     // components 0/10, styles 0/10: 20 of the 80 points that were measured
     expect(out.score).toBe(25);
-    expect(out.scoringVersion).toBe(2);
+    expect(out.scoringVersion).toBe(3);
+  });
+
+  test("a page with fewer than 5 filled layers leaves tokenized paint out too", async () => {
+    const filled = (id: string) => ({ id, type: "RECTANGLE", fills: [{ type: "SOLID" }], boundVariables: {} });
+    // Another page: the voice fingerprint is cached per page for a while
+    (figma as unknown as { currentPage: unknown }).currentPage = {
+      id: "0:2",
+      name: "Page 2",
+      findAll: () => [filled("9:1"), filled("9:2")],
+      findAllWithCriteria: () => [],
+    };
+    const out = (await dispatch("audit_readiness", {})) as { notScored: Array<{ dimension: string; reason: string }> };
+    expect(out.notScored).toEqual([
+      { dimension: "tokenizedPaint", reason: "only 2 filled layers on this page; a score needs at least 5" },
+    ]);
   });
 });

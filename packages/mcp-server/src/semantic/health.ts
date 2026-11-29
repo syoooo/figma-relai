@@ -3,8 +3,20 @@
 
 // Bump on any change to how the score is computed, so a reader comparing two
 // runs can tell a changed file from a changed formula. 1 was the formula
-// before it carried a version.
-export const HEALTH_SCORING_VERSION = 2;
+// before it carried a version; 2 left out categories with nothing in scope; 3
+// leaves out those with fewer than MIN_SAMPLE things to measure.
+export const HEALTH_SCORING_VERSION = 3;
+
+// One item moves a category of n by 100/n points; under 5 a single node is a
+// whole grade, so the category is not scored on so little.
+export const MIN_SAMPLE = 5;
+
+// Why a category with n things to measure is left out, or null to score it
+function tooFew(n: number, none: string, one: string, many: string): string | null {
+  if (n === 0) return none;
+  if (n < MIN_SAMPLE) return `only ${n} ${n === 1 ? one : many} in scope; a score needs at least ${MIN_SAMPLE}`;
+  return null;
+}
 
 export interface HealthInputs {
   // null = that aspect's analysis was unavailable (excluded, weights renormalize)
@@ -40,8 +52,9 @@ export function computeHealthScore(inputs: HealthInputs): HealthScore {
   const categories: CategoryScore[] = [];
   const notScored: HealthScore["notScored"] = [];
 
-  if (inputs.color && inputs.color.totalProperties === 0) {
-    notScored.push({ category: "color", reason: "no fills or strokes in scope" });
+  const colorShort = inputs.color && tooFew(inputs.color.totalProperties, "no fills or strokes in scope", "fill or stroke", "fills or strokes");
+  if (colorShort) {
+    notScored.push({ category: "color", reason: colorShort });
   } else if (inputs.color) {
     categories.push({
       category: "color",
@@ -50,8 +63,9 @@ export function computeHealthScore(inputs: HealthInputs): HealthScore {
       note: `${Math.round(inputs.color.tokenCoverage * 100)}% of color properties bound to tokens (${inputs.color.unboundCount} unbound)`,
     });
   }
-  if (inputs.layout && inputs.layout.totalFrames === 0) {
-    notScored.push({ category: "layout", reason: "no frames in scope" });
+  const layoutShort = inputs.layout && tooFew(inputs.layout.totalFrames, "no frames in scope", "frame", "frames");
+  if (layoutShort) {
+    notScored.push({ category: "layout", reason: layoutShort });
   } else if (inputs.layout) {
     // Coverage sets the baseline; each concrete issue costs a little on top
     categories.push({
@@ -61,8 +75,9 @@ export function computeHealthScore(inputs: HealthInputs): HealthScore {
       note: `${Math.round(inputs.layout.autoLayoutCoverage * 100)}% auto-layout coverage, ${inputs.layout.issueCount} issue(s)`,
     });
   }
-  if (inputs.components && inputs.components.totalInstances === 0) {
-    notScored.push({ category: "components", reason: "no instances in scope" });
+  const componentsShort = inputs.components && tooFew(inputs.components.totalInstances, "no instances in scope", "instance", "instances");
+  if (componentsShort) {
+    notScored.push({ category: "components", reason: componentsShort });
   } else if (inputs.components) {
     const { totalInstances, detachedCount } = inputs.components;
     categories.push({
@@ -72,8 +87,11 @@ export function computeHealthScore(inputs: HealthInputs): HealthScore {
       note: `${detachedCount}/${totalInstances} instances look detached`,
     });
   }
-  if (inputs.accessibility && inputs.accessibility.checkedNodes === 0) {
-    notScored.push({ category: "accessibility", reason: "no text or targets in scope" });
+  const accessibilityShort =
+    inputs.accessibility &&
+    tooFew(inputs.accessibility.checkedNodes, "no text or targets in scope", "text layer or target", "text layers or targets");
+  if (accessibilityShort) {
+    notScored.push({ category: "accessibility", reason: accessibilityShort });
   } else if (inputs.accessibility) {
     categories.push({
       category: "accessibility",
