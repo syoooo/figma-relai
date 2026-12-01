@@ -24,6 +24,7 @@ export default async function (ctx) {
   });
   const cdp = (m, a) => run().view.cdp(m, a);
   const drag = async (dx, dy) => {
+    const from = await p().do(() => window.__smoke65.length);
     const g = await grip();
     await cdp('Input.dispatchMouseEvent', { type: 'mouseMoved', x: g.x, y: g.y });
     await cdp('Input.dispatchMouseEvent', { type: 'mousePressed', x: g.x, y: g.y, button: 'left', buttons: 1, clickCount: 1 });
@@ -32,7 +33,17 @@ export default async function (ctx) {
       await sleep(50);
     }
     await cdp('Input.dispatchMouseEvent', { type: 'mouseReleased', x: g.x + dx, y: g.y + dy, button: 'left', buttons: 0, clickCount: 1 });
-    await sleep(400);
+    // The grip posts window-resize as the pointer moves and once more on release, and the
+    // plugin answers each with window-state: wait for every answer, up to 3 s
+    const t0 = Date.now();
+    let seen;
+    for (;;) {
+      seen = await p().do((i) => window.__smoke65.slice(i), from);
+      const asked = seen.filter((e) => e[0] === 'window-resize').length;
+      if ((asked && seen.filter((e) => e[0] === 'window-state').length >= asked) || Date.now() - t0 > 3000) break;
+      await sleep(50);
+    }
+    ctx.note(`drag ${dx},${dy}`, { ms: Date.now() - t0, seen });
     return size();
   };
   const key = async (k, shift) => {
@@ -48,6 +59,23 @@ export default async function (ctx) {
 
   // a few feed rows to keep an eye on
   await ctx.call('get_document_overview', {}, { note: 'a row in the feed' });
+  // What the panel's pointer events reached, what the grip asked for and what the plugin answered
+  await p().do(() => {
+    window.__smoke65 = [];
+    for (const t of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel', 'lostpointercapture']) {
+      window.addEventListener(t, (e) => window.__smoke65.push([t, e.target.id || e.target.tagName, Math.round(performance.now())]), true);
+    }
+    window.addEventListener('message', (e) => {
+      const m = e.data?.pluginMessage;
+      if (m?.type === 'window-state') window.__smoke65.push(['window-state', m.width, m.height]);
+    });
+    const post = parent.postMessage.bind(parent);
+    parent.postMessage = (m, o) => {
+      if (m?.pluginMessage?.type === 'window-resize') window.__smoke65.push(['window-resize', m.pluginMessage.width, m.pluginMessage.height]);
+      return post(m, o);
+    };
+    return true;
+  });
   ctx.check('opens at 380×850', JSON.stringify(size()) === JSON.stringify({ width: 380, height: 850 }), size());
   const big = await drag(150, 100);
   ctx.check('dragging out grows the window with the pointer', big.width === 530 && big.height === 950, big);

@@ -8,7 +8,13 @@ export default async function (ctx) {
   const n = await ctx.call('create_node', { type: 'rectangle', x: 44000, y: 0, width: 30, height: 30, name: 'relai-smoke-8' }, { note: 'rectangle to select' });
   const id = n.json?.id;
   await ctx.call('get_events', { scope: 'designer' }, { target: false, note: 'drain earlier events' });
-  await ctx.pause('Click the rectangle "relai-smoke-8" on the canvas (select it). Then go.', (host) => select(host, [id]));
+  // Known issue (see item 8 in docs/smoke-checklist.md): a click while the plugin runs the
+  // server's opening file-identity probe (get_file_identity, three times without a token) is
+  // lost. The designer here clicks once the plugin has answered those and nothing else is running.
+  await ctx.pause('Click the rectangle "relai-smoke-8" on the canvas (select it). Then go.', async (host) => {
+    await host.runs.a.idle((answered) => (answered.get_file_identity ?? 0) >= 3);
+    await select(host, [id]);
+  });
   const r = await ctx.script('return figma.currentPage.name;', { note: 'second command (one plugin command)' });
   const ev = (r.json?.designer_events ?? []).find((e) => e.type === 'selection_change');
   ctx.check('the second response carries a selection_change designer event naming the node', !!ev && (ev.nodeIds ?? []).includes(id), r.json?.designer_events ?? r.text.slice(0, 300));

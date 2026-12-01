@@ -55,6 +55,18 @@ export class PluginRun {
     this.toPanel = [];
     this.socket = null;
     this.size = { width: 380, height: 850 };
+    // Commands the plugin was sent and has not answered yet (id → command), and answers per command
+    this.pending = new Map();
+    this.answered = {};
+  }
+
+  /** Wait (up to 10 s) until the plugin has answered every command sent to it and until(answered) holds. */
+  async idle(until) {
+    const t0 = Date.now();
+    while (this.pending.size > 0 || !until(this.answered)) {
+      if (Date.now() - t0 > 10000) throw new Error(`plugin: not idle after 10 s (pending ${[...this.pending.values()]}, answered ${JSON.stringify(this.answered)})`);
+      await sleep(20);
+    }
   }
 
   async start() {
@@ -82,6 +94,7 @@ export class PluginRun {
             return;
           }
           if (msg === undefined || msg === null) return;
+          if (msg.type === 'execute-command') this.pending.set(msg.id, msg.command);
           this.api.deliver(msg);
         },
         close: () => {
@@ -93,6 +106,10 @@ export class PluginRun {
     this.api = createFigma(this.file, this.machine, {
       post: (msg) => {
         if (this.closed) return;
+        if ((msg?.type === 'command-result' || msg?.type === 'command-error') && this.pending.has(msg.id)) {
+          this.answered[this.pending.get(msg.id)] = (this.answered[this.pending.get(msg.id)] ?? 0) + 1;
+          this.pending.delete(msg.id);
+        }
         const s = JSON.stringify(msg);
         if (this.socket) this.socket.send(s);
         else this.toPanel.push(s);
