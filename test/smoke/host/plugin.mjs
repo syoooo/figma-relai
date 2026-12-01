@@ -180,6 +180,9 @@ export class PluginRun {
       height: this.size.height,
     });
     await this.view.navigate(`data:text/html;base64,${Buffer.from(page).toString('base64')}`);
+    // Chrome takes the width and height above for its window, and on Linux the page inside
+    // comes out shorter; resize() sizes the page itself, as Figma sizes the plugin's iframe
+    await this.view.resize(this.size.width, this.size.height);
     return this;
   }
 

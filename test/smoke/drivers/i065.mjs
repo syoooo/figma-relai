@@ -77,6 +77,10 @@ export default async function (ctx) {
     return true;
   });
   ctx.check('opens at 380×850', JSON.stringify(size()) === JSON.stringify({ width: 380, height: 850 }), size());
+  // The grip starts from the page's size, which in Figma is the window's: if the fake host's
+  // page comes out smaller, the drags below go wrong for that reason, and this says so
+  const opened = await inner();
+  ctx.check('the page is as big as the window', opened.w === size().width && opened.h === size().height, { opened, window: size() });
   const big = await drag(150, 100);
   ctx.check('dragging out grows the window with the pointer', big.width === 530 && big.height === 950, big);
   const tiny = await drag(-800, -1200);
